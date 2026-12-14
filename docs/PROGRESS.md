@@ -14,7 +14,7 @@ Update at the end of every session. Link the session log that completed each ite
 
 ## M1 · Rung 0: pipeline on real data (Mac)
 - [x] `experiments/mac_smoke.sh` completes (session 03: attempt 3; every checker check passed)
-- [ ] Molt spikes and recoveries look sane in `figures/mac_training.png`
+- [x] Molt spikes and recoveries look sane in `figures/mac_training.png` (session 03, Ritik's reading)
 - [x] Throughput on MPS recorded in the session log (session 03; Mac shared, not clean numbers)
 
 ## M2 · Sol setup
