@@ -1,0 +1,305 @@
+# Decision log
+
+One entry per choice that someone could reasonably question. Newest last. Never edit an
+old decision's text; if it changes, add a new entry that supersedes it and mark the old
+one "Superseded by D-xxx".
+
+Format: **Context** (the situation), **Decision**, **Alternatives** (what else was
+considered), **Why**.
+
+---
+
+### D-001 · 2026-12-11 · Research direction: Molting, red-teamed before building
+- **Context:** the project report recommended Molting with ~25–35% estimated chance of a
+  clear positive small-scale result.
+- **Decision:** build Molting, but first re-check novelty and design (see
+  `02_PRIOR_WORK_AND_NOVELTY.md`).
+- **Alternatives:** generational pretraining (the report's backup); start coding at once.
+- **Why:** the report's novelty check missed close prior work, and two 2026 papers change
+  the controls needed. Finding that before spending GPU hours is cheap.
+
+### D-002 · 2026-12-11 · First target: preprint and demo; venue later
+- **Context:** ICML 2027's full-paper deadline (Jan 22) is six weeks away.
+- **Decision:** aim for an arXiv preprint plus the "brain transplant" demo as soon as
+  Rung 1 and 2 results are solid; choose a venue afterwards.
+- **Alternatives:** ICML 2027 (too tight for two seeds plus controls); COLM or NeurIPS 2027.
+- **Why:** Ritik's choice. Keeps scope driven by evidence rather than a deadline.
+
+### D-003 · 2026-12-11 · Own compact GPT in plain PyTorch, not a modded-nanogpt fork
+- **Decision:** a ~150-line GPT (`model.py`) written for this project.
+- **Alternatives:** fork modded-nanogpt (fastest known small-GPT trainer) or nanoGPT.
+- **Why:** modded-nanogpt's speed tricks (Muon, value embeddings, skip connections across
+  layers, FP8 heads) each change what "attention" and "MLP" mean and would confound
+  molting. We need every parameter cleanly tagged by role. Speed matters less at d12.
+  Revisit for Rung 4 if throughput limits us.
+
+### D-004 · 2026-12-11 · Architecture
+- **Decision:** pre-norm RMSNorm, rotary position embeddings, parameter-free QK norm,
+  GELU MLP with 4x expansion, no biases, untied input and output embeddings, GPT-2 init
+  (std 0.02; residual output projections scaled by 1/sqrt(2 × layers)).
+- **Alternatives:** SwiGLU MLP; tied embeddings; no QK norm.
+- **Why:** standard and stable. QK norm limits attention-logit blow-ups after molts.
+  Untied embeddings make "molt embeddings" a clean separate ablation. A plain GELU MLP
+  matches the "MLPs as key-value memories" literature the thesis relies on.
+
+### D-005 · 2026-12-11 · Optimizer: AdamW, one group per (kind, layer); no Muon yet
+- **Decision:** AdamW (β = 0.9, 0.95; weight decay 0.1 on matrices only), grouped by
+  component and layer.
+- **Alternatives:** Muon for matrices (faster convergence).
+- **Why:** AdamW's per-entry moments make "reset the optimizer for exactly the reset
+  entries" simple and exact. Muon's orthogonalized updates mix entries within a matrix,
+  so partial resets would be ill-defined. Revisit at Rung 4.
+
+### D-006 · 2026-12-11 · Define the molt schedule by number of molts
+- **Context:** the report proposed K = 2000 steps. With 2.5B tokens that gives only 1
+  molt at 0.5M tokens per step, or about 3 at 262k.
+- **Decision:** 262,144 tokens per step (9,536 steps), K = 500 → 15 molts before
+  grow-out. Rung 3 sweeps K ∈ {250, 500, 1000, 2000}.
+- **Why:** the selection argument needs many molts; a handful cannot shape attention.
+
+### D-007 · 2026-12-11 · Data and governance
+- **Decision:** pretrain on FineWeb-Edu (`sample-10BT`, ODC-By). New domain: FineWeb-2
+  Vietnamese (`vie_Latn`, ODC-By). Optional second new domain: The Stack (dedup) Python
+  (permissive licences only; gated). GPT-2 tokenizer.
+- **Alternatives:** code as the main new domain; a language with a dedicated tokenizer.
+- **Why:** public, licensed, no personal or ASU data (ASU AI governance). Vietnamese
+  matches the held-out language used to measure plasticity loss in GPT models
+  (arXiv 2606.24752), so our numbers are comparable to theirs.
+
+### D-008 · 2026-12-11 · Controls added after the red-team
+- **Decision:** add `ctrl_attn`, `ctrl_random` (Knowledge Evolution style),
+  `ctrl_dormant` (ReDo), same-domain transplants, `random_core` and `scratch` baselines.
+- **Why:** each rules out one simpler explanation (see `01_IDEA_EXPLAINED.md` §6 and
+  `02_PRIOR_WORK_AND_NOVELTY.md` §3).
+
+### D-009 · 2026-12-11 · Transplant schedule: warmup then constant LR
+- **Decision:** 100 warmup steps, then constant LR; evaluate at ~24 log-spaced steps.
+- **Alternatives:** a decayed schedule per token budget.
+- **Why:** one run gives the whole learning curve. A decayed schedule would need one run
+  per budget. Every core uses the same schedule, so comparisons stay fair.
+
+### D-010 · 2026-12-11 · WSD learning-rate schedule aligned with grow-out
+- **Decision:** warmup (500 steps), constant, then linear decay over the final 20%;
+  molting stops at the same point (grow-out).
+- **Alternatives:** cosine decay.
+- **Why:** molts happen at a constant LR, so every molt sees the same conditions; the
+  final knowledge regrows while the LR anneals, as in a normal run's end.
+
+### D-011 · 2026-12-11 · Reproducibility and logging
+- **Decision:** every run writes config, per-start environment (git commit, dirty flag,
+  versions, Slurm id), human log, JSONL metrics and events, and a summary. Seeds fix
+  initialization, data order, molt draws and masks. Resuming with a different config is
+  refused. Checkpoints are written atomically.
+- **Why:** results must be traceable to exact code and settings, and preemption on Sol
+  must not change results (tested: resume is bit-identical on CPU).
+
+### D-012 · 2026-12-11 · Git authorship
+- **Decision:** Ritik commits from his own machine with his own identity. No co-author
+  trailers or tool signatures in commits.
+- **Note:** disclosure of AI-tool use in a paper follows the venue's policy and is
+  separate from git metadata.
+
+### D-013 · 2026-12-11 · One fixed validation set for all arms
+- **Decision:** validation batches are drawn once with seed 0 from the val split.
+- **Why:** differences between arms are then never due to different validation text.
+
+### D-014 · 2026-12-11 · Random-window data loading from a 10B-token pool
+- **Decision:** each batch takes random windows (with replacement) from the shards.
+  Prepare the full 10B-token FineWeb-Edu sample.
+- **Alternatives:** sequential epochs over shuffled shards.
+- **Why:** simple, seedable, resumable. With a 10B pool, a 2.5B-token run covers about
+  22% of the pool and roughly 12% of its draws are repeats; every arm sees the same
+  draws.
+
+### D-015 · 2026-12-11 · Dormant control's probe batches come from a separate stream
+- **Why:** drawing them from the training stream would shift the training data order of
+  that arm only. The probe stream is checkpointed with the rest of the state.
+
+### D-016 · 2026-12-11 · One reset-and-rewarm rule for every arm
+- **Context:** code review found that group-level LR rewarm would slow down untouched
+  entries in the random and dormant controls (whose resets are partial), and that the
+  main arm and the controls reset optimizer state differently. Either could make the
+  controls look worse for reasons unrelated to the thesis.
+- **Decision:** for every target, zero AdamW moments of exactly the reset entries (step
+  count kept), and rewarm exactly those entries by keeping a fraction f = 1/R, ..., 1 of
+  their update for R = `rewarm_steps` steps.
+- **Why:** the arms then differ only in *which* entries are shed. Scaling an entry's
+  update by f is exactly an LR multiplier of f for AdamW.
+
+### D-017 · 2026-12-11 · Non-finite loss: stop without saving
+- **Decision:** check the loss and gradient norm before `optimizer.step()`; on failure,
+  log and stop without writing a checkpoint.
+- **Why:** the previous checkpoint stays clean, so the run can be resumed after fixing
+  the cause.
+
+### D-018 · 2026-12-11 · Two-stage kill-test launch instead of Slurm dependencies
+- **Decision:** `killtest.sh` submits pretraining; `killtest_followups.sh` submits
+  transplants and probes for cores that have finished, skipping work already done or
+  queued.
+- **Why:** if a pretraining job times out and is resubmitted, an `afterok` dependency
+  would leave its follow-ups waiting forever on a dead job id.
+
+### D-019 · 2026-12-11 · Named random streams
+- **Context:** the second code review found that, with seed 0, the transplant's MLP
+  re-initialization used the same generator seed as the 7th molt, so a molted core's
+  transplant started from MLP weights its attention had already trained against. Only
+  the molting arms got this, which could have inflated their transplant results.
+- **Decision:** every use of randomness draws from `derived_generator(seed, purpose,
+  index)`, which mixes the three through NumPy's SeedSequence. Purposes: `init`, `molt`,
+  `random_mask`, `transplant_reinit`, `random_core`.
+- **Why:** arithmetic offsets such as `seed + 7` collide silently; named streams cannot.
+
+### D-020 · 2026-12-11 · Dormant control: rewarm must end before the next molt
+- **Decision:** `validate` rejects `target=dormant` with `rewarm_steps > every`.
+- **Why:** each dormant molt has its own mask; a new molt during an active rewarm would
+  replace the old mask and cut the earlier rewarm short. The kill test (200 ≤ 500) is
+  unaffected; the rule protects the Rung 3 rewarm ablation.
+
+### D-021 · 2026-12-12 · File-overwrite incident; check before every write
+- **Context:** early on 2026-12-12 the coding assistant worked from a stale folder listing
+  and overwrote five files written in session 01: `pyproject.toml`, `.gitignore` and
+  `molting/__init__.py` (by shell redirection), and `tests/test_model.py` and
+  `tests/test_molt.py` (by file writes). There was no git history to restore from.
+- **Decision:** restore all five by replaying, in order, the writes and edits recorded in
+  the session-01 assistant transcript, and adopt the rule "check existence and show a diff
+  before any write; scratch files live outside the repository". The assistant's own
+  conflicting draft files were moved out of the repository to its scratch folder.
+- **Verification:** the two test files match the assistant's file-history backups byte
+  for byte. `pyproject.toml` and `molting/__init__.py` match what two session-01 code
+  reviews read after the last write. `.gitignore` was written once and never read back,
+  so it is reconstructed only, with no independent copy; session 02 rewrote its log and
+  figure rules anyway. `pytest` after the restore: 47 passed.
+- **Alternatives:** rewrite the five files by hand (would lose session-01 details).
+- **Why:** without git, replaying the recorded operations is the only way to get the
+  original bytes back. The rule prevents a repeat, and the first commit turns any future
+  recovery into a plain `git checkout`.
+
+### D-022 · 2026-12-12 · Mac environment
+- **Decision:** the Mac environment is `.venv`, managed with uv (0.12.18) and with no pip
+  inside `.venv`: Python 3.12.13 (arm64), PyTorch 2.15.0 with MPS available, on an Apple
+  M3 Pro with 18 GB of memory, macOS 26.6.2. The exact package versions are in
+  `requirements-lock-mac.txt`, made with
+  `uv pip freeze --exclude-editable --python .venv/bin/python`. The editable install line
+  for this project is left out because it holds an absolute Mac path that breaks on Sol.
+- **Why:** uv pins the Python version and resolves packages quickly, and the lock file
+  records exactly what the tests and the Rung 0 smoke run used. The Mac is for tests and
+  Rung 0 only; Sol gets its own environment and lock file (`slurm/setup_env.sh`).
+
+### D-023 · 2026-12-12 · Long runs are launched by Ritik, outside any assistant session
+- **Context:** the first Rung 0 smoke run was started in the background from a coding
+  assistant session on 2026-12-12 around 01:42 and stopped when that session ended. Only
+  the FineWeb-Edu download finished; no training ran.
+- **Decision:** Ritik launches every long run (smoke runs, data preparation, Sol jobs) in
+  his own terminal: `nohup` or `tmux`, plus `caffeinate -i` on the Mac with the lid open
+  and the charger connected. A coding assistant may prepare and check the command but
+  never launches it.
+- **Why:** a run must not depend on the life of a chat session, and the person who owns
+  the results should be the one who starts them.
+
+### D-024 · 2026-12-13 · Authorship guard and local tool files (extends D-012)
+- **Context:** GitHub lists as contributors every commit author and anyone named in a
+  co-author trailer. Only Ritik should appear.
+- **Decision:**
+  1. Only Ritik commits, pushes and tags, with his own identity. A coding assistant
+     never runs git writes.
+  2. `scripts/check_attribution.sh` fails if a commit in a range has an author or
+     committer email other than `git config user.email`, or a message that contains a
+     co-author trailer, a tool signature, or the name of a coding assistant or its maker
+     (matched without regard to case). It also reports, without failing, tracked files
+     that contain those words. `scripts/install_hooks.sh` installs it as the pre-push
+     hook; run it once in every clone.
+  3. The file report skips exactly three files, the guard's own:
+     `scripts/check_attribution.sh`, `scripts/install_hooks.sh` and
+     `tests/test_attribution_guard.py`, which must name the words or files they handle.
+     A test checks that only these three are skipped.
+  4. The coding assistant's local files (its instructions file and settings folder) are
+     ignored through `.git/info/exclude`, which `install_hooks.sh` writes, not through the
+     committed `.gitignore`. The instructions file is copied to Sol by hand.
+  5. Disclosing AI use in a paper follows the venue's policy and is separate from git
+     metadata.
+- **Alternatives:** list the local files in `.gitignore` (puts tool names in a committed
+  file); ignore them nowhere (on Sol the hand-copied instructions file would be untracked,
+  `git status --porcelain` would not be empty, and every run would be marked
+  `git_dirty`).
+- **Why:** no committed file names a tool, the guard's exceptions are explicit and
+  tested, and Sol runs are not falsely marked dirty.
+
+### D-025 · 2026-12-13 · Code-quality and documentation standards
+- **Decision:** code follows these rules: match the existing style; `ruff check` and
+  `ruff format --check` are clean and `pytest` passes before anything is called done;
+  type hints on public functions; docstrings say what a function does and any
+  non-obvious why, and comments explain why; no dead or commented-out code, unused
+  imports, print debugging, bare or broad `except`, magic numbers, duplicated logic, or
+  new abstractions without two real call sites; every code change starts with a failing
+  test; every diff is reviewed against this list before it is shown. Documentation
+  follows these rules: every session has a session log from the template, append-only
+  `DECISIONS.md`, an updated `PROGRESS.md` and one row per run in `runs/RUN_REGISTRY.md`;
+  every session log ends with an "Explained simply" section (what happened, why it
+  matters, what Ritik should be able to explain if asked); `05_EXPLAINED_SO_FAR.md` is
+  Ritik's learning document, updated at the end of every session, in plain language with
+  a one-line definition for every technical term.
+- **Why:** one person must be able to defend this codebase line by line. Tests and a
+  decision trail make every result traceable, and the learning document keeps Ritik able
+  to explain each choice to an advisor or reviewer.
+
+### D-026 · 2026-12-13 · One source of truth for the molt schedule
+- **Context:** the run checker (`analysis/check_runs.py`) needs the steps at which a run
+  should molt and the first grow-out step. Its first version built a `Molter` with an
+  empty model and no optimizer only to call `planned_steps()`.
+- **Decision:** the schedule lives in two plain functions in `molting/molt.py`, which need
+  no model or optimizer: `molt_steps(cfg, total_steps)`, the list of molt steps, and
+  `growout_start(cfg, total_steps)`, the first step with no molts. `Molter` computes
+  `molt_steps` once when it is created and molts at exactly those steps; the checker calls
+  both functions directly. A test checks that `molt_steps` matches the molts of a real
+  end-to-end run.
+- **Alternatives:** keep building a `Molter` from placeholder objects (analysis code would
+  depend on fake objects, and on the `Molter` constructor never touching them); copy the
+  schedule rule into the checker (two copies could drift apart).
+- **Why:** training and analysis read the schedule from one place, and analysis code uses
+  no fake objects. Training behaviour is unchanged: the old and new rules give the same
+  steps on 1,920 configurations, and the schedule, resume and end-to-end tests pass.
+
+### D-027 · 2026-12-13 · No edits to tracked files while smoke run attempt 2 is active
+- **Context:** `experiments/mac_smoke.sh` runs four stages one after another (two
+  pretraining runs, then two transplants). Each stage records `git_dirty` from
+  `git status --porcelain` when it starts (`molting/runlog.py`). After the first commit no
+  tracked file is modified, so every stage records `false`. Editing any tracked file while
+  the run is going, even a doc, would make the stages that start afterwards record `true`
+  although the code did not change.
+- **Decision:** while smoke run attempt 2 is active, no tracked file is edited, docs
+  included. Anything new is drafted in `~/molting_session02_backup/`, outside the
+  repository, and applied after the run.
+- **Alternatives:** edit docs during the run, as the session-02 plan first allowed (later
+  stages would record `git_dirty: true`, and only a manual check could show that the
+  change was a doc and not code).
+- **Why:** all four stages recording `git_dirty: false` ties every smoke-run result to one
+  exact commit, which is worth more than editing docs a few hours earlier.
+
+### D-028 · 2026-12-13 · Commits in Ritik's name by the coding assistant; Ritik pushes
+- **Context:** D-012 and D-024 (point 1) had Ritik run every git write himself. A git
+  commit records whoever `user.name` and `user.email` name, not the program that ran the
+  command, and the attribution guard checks every commit before it is pushed.
+- **Decision:** supersedes D-012 and D-024 point 1 on who runs git writes; the rest of
+  both stands. The coding assistant may run `git add` and `git commit`. Commits are
+  authored by Ritik through `git config user.name` and `user.email`, which are checked
+  before every commit; it stops if either differs. It never pushes, tags, merges,
+  rebases, amends or rewrites history, never opens pull requests or issues, and never
+  uses flags or config edits that change authorship or skip hooks. Before each commit it
+  shows the full message and the file list; afterwards, the hash and the output of
+  `scripts/check_attribution.sh` on that commit. If the check fails it stops and tells
+  Ritik; the commit is never amended or rewritten. Ritik pushes.
+- **Alternatives:** Ritik runs every commit himself (D-012); the assistant also pushes
+  (rejected: a commit that is already public is hard to take back, while an unpushed one
+  can still be dealt with).
+- **Why:** authorship comes from the git identity, which stays Ritik's, and the guard and
+  the pre-push hook check every commit before it leaves the machine. Keeping the push with
+  Ritik leaves one human check before anything becomes public.
+
+### D-029 · 2026-12-13 · No edits to tracked files while any run from this folder is active
+- **Decision:** supersedes D-027. The rule now covers any run launched from this folder,
+  not only smoke run attempt 2: while a run is active, no tracked file is edited, docs
+  included, so every stage records `git_dirty: false`. Anything new is drafted outside the
+  repository and applied after the run.
+- **Why:** D-027's reason holds for every run: each process start records `git_dirty`, and
+  one doc edit during a run marks every later stage dirty although the code did not
+  change. A rule tied to one run would lapse as soon as that run ended.

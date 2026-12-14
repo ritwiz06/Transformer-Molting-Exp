@@ -1,0 +1,52 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Smoke: pretrain tiny model with molting (synthetic data)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "molting.train",
+            "cwd": "${workspaceFolder}",
+            "args": [
+                "--preset", "tiny", "--run_name", "smoke_molt", "--data.source", "synthetic",
+                "--data.seq_len", "128", "--train.total_tokens", "262144",
+                "--train.micro_batch", "8", "--train.batch_tokens", "4096",
+                "--train.warmup_steps", "5", "--train.eval_every", "16",
+                "--train.eval_tokens", "16384", "--molt.target", "mlp",
+                "--molt.every", "16", "--molt.rewarm_steps", "4"
+            ]
+        },
+        {
+            "name": "Smoke: transplant the smoke core (synthetic data)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "molting.transplant",
+            "cwd": "${workspaceFolder}",
+            "args": [
+                "--core", "runs/smoke_molt/final.pt", "--data_source", "synthetic",
+                "--seq_len", "128", "--tokens", "131072", "--micro_batch", "8",
+                "--batch_tokens", "4096", "--eval_tokens", "16384", "--warmup_steps", "5",
+                "--label", "smoke", "--run_name", "smoke_tx"
+            ]
+        },
+        {
+            "name": "Smoke: probes on the smoke core",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "molting.probe",
+            "cwd": "${workspaceFolder}",
+            "args": [
+                "runs/smoke_molt/final.pt", "--data_source", "synthetic", "--seq_len", "128",
+                "--n_batches", "4", "--batch_size", "8"
+            ]
+        },
+        {
+            "name": "Tests: all",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "pytest",
+            "cwd": "${workspaceFolder}",
+            "args": ["-q"]
+        }
+    ]
+}

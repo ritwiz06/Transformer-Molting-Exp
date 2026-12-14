@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Data, checkpoints and run outputs are large and live outside git.
+# Run *summaries* are copied into docs/runs/ by hand when they matter.
+# Anchored to the repository root so docs/runs/ stays tracked. No trailing slash, so a data
+# or runs symlink to scratch storage on Sol is ignored too.
+/data
+/runs
+figures/*
+!figures/.gitkeep
+*.pt
+*.bin
+wandb/
+
+# Logs. The empty logs/slurm/ folder stays in git: Slurm cannot write job output into a
+# missing folder.
+logs/*
+!logs/slurm/
+logs/slurm/*
+!logs/slurm/.gitkeep
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Slurm
+slurm-*.out

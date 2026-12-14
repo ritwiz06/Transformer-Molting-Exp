@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "molting"
+version = "0.1.0"
+description = "Molting Transformers: periodically shed MLP blocks during pretraining to grow a portable attention core."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Ritik" }]
+dependencies = [
+    "torch>=2.4",
+    "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+data = ["tiktoken>=0.7", "datasets>=2.19"]
+plot = ["matplotlib>=3.8"]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[tool.setuptools.packages.find]
+include = ["molting*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"

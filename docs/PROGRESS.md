@@ -1,0 +1,42 @@
+# Progress
+
+Update at the end of every session. Link the session log that completed each item.
+
+## M0 · Foundations
+- [x] Novelty re-check and red-team (session 01)
+- [x] Experiment plan with controls and go/no-go criteria (session 01)
+- [x] Codebase: model, molting and controls, training, transplant, probes, plots, data prep (session 01)
+- [x] Test suite written (session 01)
+- [x] Sol job scripts and kill-test launchers (session 01)
+- [x] Documentation: explainer, prior work, plan, code guide, decisions (session 01)
+- [x] `pytest` passes on the Mac (session 02: 47 passed after the restore; 64 with the guard)
+- [ ] First git commit and push to GitHub
+
+## M1 · Rung 0: pipeline on real data (Mac)
+- [ ] `experiments/mac_smoke.sh` completes
+- [ ] Molt spikes and recoveries look sane in `figures/mac_training.png`
+- [ ] Throughput on MPS recorded in the session log
+
+## M2 · Sol setup
+- [ ] `slurm/setup_env.sh` succeeds; `requirements-lock-sol.txt` committed
+- [ ] FineWeb-Edu (10B) and FineWeb-2 Vietnamese (300M) tokenized on scratch
+- [ ] One short d12 test job: measured tokens/s, memory; compute table updated
+
+## M3 · Rung 1: kill test
+- [ ] Seed 0: six cores
+- [ ] Seed 0: transplants, baselines and probes
+- [ ] Seed 1: six cores, transplants, probes
+- [ ] Figures 1, 1b, 2, 3
+- [ ] **Go / no-go decision** recorded in DECISIONS.md
+
+## M4 · Rung 2–3: analysis and ablations (if go)
+- [ ] Recovery-speed analysis across molts
+- [ ] K sweep, round-robin, skip layer 0, embedding molting, no grow-out
+
+## M5 · Write-up and demo
+- [ ] Fresh novelty search (OpenReview, GitHub)
+- [ ] Preprint draft
+- [ ] "Brain transplant" demo page
+
+## M6 · Rung 4: scale-up
+- [ ] d24, ~7B tokens, two seeds
