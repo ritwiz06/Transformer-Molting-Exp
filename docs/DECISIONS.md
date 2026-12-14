@@ -303,3 +303,72 @@ considered), **Why**.
 - **Why:** D-027's reason holds for every run: each process start records `git_dirty`, and
   one doc edit during a run marks every later stage dirty although the code did not
   change. A rule tied to one run would lapse as soon as that run ended.
+
+### D-030 · 2026-12-14 · The data step ends its own process once its files are written
+- **Context:** in smoke run attempt 2, the Vietnamese data step wrote every shard and
+  `meta.json`, then never exited, so no training started. A stack sample showed the
+  process inside C `exit()`, where pyarrow's thread-pool destructor waited forever for a
+  worker thread that no longer existed. An offline reproduction (a local parquet file
+  streamed through `datasets` and left unfinished, as `prepare_data` always leaves it at
+  `--max_tokens`) hung the same way in 9 of 10 runs; reading the whole file never hung.
+  The most likely mechanism, not proven: an Arrow worker that is reading through a
+  Python file object when the interpreter shuts down is ended by Python without telling
+  its pool. Versions: pyarrow 26.0.1, datasets 5.2.0, Python 3.12.13.
+- **Decision:** `python -m molting.prepare_data` flushes stdout and stderr and ends with
+  `os._exit(0)` once `main()` has returned, when every shard and `meta.json` is written
+  and closed. This skips the C++ static destructors. Test first:
+  `tests/test_prepare_data.py` runs the real entry point three times on a local parquet
+  file, offline, and requires each run to exit within 30 s and leave shards whose sizes
+  match `meta.json`; it failed before the fix and passes after. `experiments/mac_smoke.sh`
+  is unchanged and still stops on any failure. Side effect: each run prints a harmless
+  warning that one semaphore (the lock of the `tqdm` progress bars) was left for Python's
+  resource tracker to remove. Limit: if `main()` raises, the process exits the normal way
+  and can still hang after printing the error.
+- **Alternatives:** shut pyarrow's thread pools down before exit (pyarrow has no public
+  call for it); another pyarrow version (a dependency change, and no version was shown to
+  be free of the fault); make the smoke script ignore or kill the step (rejected: it
+  hides failures).
+- **Why:** the fix sits in our own entry point, where the fault shows, is three lines, and
+  does not depend on a timing race. Calling `main()` from Python is unaffected, since the
+  early exit is only in the `__main__` block.
+
+### D-031 · 2026-12-14 · Correction to D-023's context: attempt 1 most likely hung in its data step
+- **Context:** D-023 says the first smoke run "stopped when that session ended". Attempt
+  2 then showed the data-step hang of D-030. Attempt 1's log was last written at
+  2026-12-12 01:42:47, the same second as `data/fineweb-edu-small/meta.json`, and the
+  Vietnamese step never started.
+- **Decision:** supersedes D-023's context only. Attempt 1 most likely hung at exit in
+  the FineWeb-Edu data step, like attempt 2, and the end of the assistant session later
+  stopped a process that was already stuck. Not proven: there is no stack sample from
+  attempt 1, only the matching timestamps. D-023's rule stands: Ritik launches every long
+  run in his own terminal, outside any assistant session. The session-02 log, the run
+  registry and `docs/05_EXPLAINED_SO_FAR.md` carry the correction.
+- **Alternatives:** edit D-023's text (rejected: this log is append-only).
+- **Why:** the record should name the most likely cause. D-023's rule does not depend on
+  it: a run still must not depend on the life of a chat session.
+
+### D-032 · 2026-12-14 · A session log covers one working block
+- **Context:** `docs/00_START_HERE.md` asked for a log "every working session" but never
+  defined a session: it could mean a calendar day, one assistant conversation or one unit
+  of work. The coding assistant read it as one unit of work, and session 02's goal
+  included running and checking the Rung 0 smoke run, so its log stayed open from
+  2026-12-11 to 2026-12-13 across several conversations. D-029's freeze also blocked
+  logging: while the smoke run was active no tracked file could be edited, so nothing new
+  could be written to any log during the evening of 2026-12-13. Three days in one log make
+  it hard to see what happened when.
+- **Decision:** a session is one continuous working block. A new log starts when the
+  calendar date changes or when a new assistant conversation begins, whichever comes
+  first. A log is closed at the end of its block even if the work continues the next day;
+  the unfinished parts go in its Next steps, and the new log links back to it. While a run
+  freezes tracked files (D-029), the log is drafted outside the repository and applied
+  when the run ends. Nothing already committed is renumbered or rewritten: session 02 is
+  closed as it stands, with a line saying which dates it covers, and session 03
+  (`2026-12-13_session-03.md`) holds the smoke run and its results, from the evening of
+  2026-12-13 to 2026-12-14. The rule applies in full from session 04, which is the Sol
+  session first planned as session 03.
+- **Alternatives:** calendar days only (several conversations on one day would share a
+  log); conversations only (one conversation can run for days, as here); one log per unit
+  of work (what happened: a log stays open as long as the work does); splitting session 02
+  into dated logs after the fact (rejected: it rewrites a committed record).
+- **Why:** each log should show what happened on one day in one conversation without
+  digging. Boundaries tied to the date and the conversation leave nothing to interpret.

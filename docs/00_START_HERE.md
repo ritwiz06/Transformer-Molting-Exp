@@ -9,11 +9,16 @@ The goal: at any point, you (or a reviewer, or a future collaborator) can answer
 |:-|:-|:-|:-|
 | Explanations | `docs/01`–`04` | when understanding changes | the idea, prior work, plan, code walkthrough |
 | Decisions | `docs/DECISIONS.md` | whenever a choice is made that someone could question | context, the decision, alternatives, why |
-| Session logs | `docs/sessions/YYYY-MM-DD_session-NN.md` | every working session | what was done, what was learned, what is next |
+| Session logs | `docs/sessions/YYYY-MM-DD_session-NN.md` | every session (defined below) | what was done, what was learned, what is next |
 | Progress | `docs/PROGRESS.md` | end of each session | milestone checklist |
 | Run records | `runs/<name>/` (automatic) and `docs/runs/RUN_REGISTRY.md` (by hand) | every run | config, logs, metrics, events, summary; one registry row per run |
 
 ## A working session, step by step
+
+A session is one continuous working block. A new session, with a new log, starts when the
+calendar date changes or when a new assistant conversation begins, whichever comes first.
+A log is closed at the end of its block even if the work continues the next day: the
+unfinished parts go in its "Next steps", and the new log links back to it (D-032).
 
 1. Copy `docs/sessions/_TEMPLATE.md` to `docs/sessions/<date>_session-<NN>.md`.
 2. Work. When you make a non-obvious choice, add a `D-xxx` entry to `docs/DECISIONS.md`

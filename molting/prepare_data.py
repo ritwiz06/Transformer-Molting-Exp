@@ -17,6 +17,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -134,3 +135,10 @@ def main(argv: list[str] | None = None) -> None:
 
 if __name__ == "__main__":
     main()
+    # pyarrow 26 can hang forever in a thread-pool destructor at interpreter exit after a
+    # streamed dataset is left unfinished, as it always is here at --max_tokens (D-030).
+    # Every shard and meta.json is written and closed by now, so end the process without
+    # running C++ static destructors. os._exit also skips flushing, so flush first.
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)

@@ -5,7 +5,7 @@ every session (D-025). Every technical term gets a one-line definition the first
 appears or in the glossary at the end. Where something is not yet checked, it says
 "to confirm".
 
-Last updated: session 02 (2026-12-12 to 2026-12-13).
+Last updated: session 03 (2026-12-13 to 2026-12-14).
 
 ## 1. The project in one page
 
@@ -53,9 +53,9 @@ both molting variants, or the molted model's own loss is more than about 8% wors
 transplant gain. A clean negative result is still worth writing up: it would be evidence
 that attention and MLPs cannot be separated this way.
 
-**Where we are.** The code is written and tested on the Mac (90 tests pass). No training
-run has finished yet. The next step is the Rung 0 smoke run on the Mac (a small real-data
-run to check the whole pipeline; not a result), launched by Ritik.
+**Where we are.** The code is written and tested on the Mac (91 tests pass). The Rung 0
+smoke run on the Mac (a small real-data run to check the whole pipeline; not a result)
+finished and every check passed. The next step is setting up Sol.
 
 ## 2. What has been done, session by session
 
@@ -72,13 +72,14 @@ run to check the whole pipeline; not a result), launched by Ritik.
 - The tests could not be run in that environment, so the code was unverified at the end of
   session 01.
 
-**Session 02 (2026-12-12 to 2026-12-13).** Made the code safe to build on.
+**Session 02 (2026-12-11 to 2026-12-13).** Made the code safe to build on.
 - Ran the tests on the Mac for the first time: 47 passed.
 - A coding assistant overwrote five session-01 files by mistake; they were restored from
   the session-01 transcript and checked (D-021). New rule: check before every write.
 - Recorded the Mac environment and a lock file listing every package version (D-022).
-- Started the Rung 0 smoke run from an assistant session; it stopped when the session
-  ended, after downloading FineWeb-Edu but before any training. From now on Ritik
+- Started the Rung 0 smoke run from an assistant session. It stopped after downloading
+  FineWeb-Edu, before any training. We first blamed the session ending; session 03 found
+  it most likely hung while exiting the download step (D-031). Either way, Ritik now
   launches long runs himself (D-023).
 - Tightened the ignore rules (which files git leaves out), formatted 9 files with no change
   in behaviour, and built an attribution guard: a check, run before every push, that only
@@ -94,6 +95,18 @@ run to check the whole pipeline; not a result), launched by Ritik.
   failure and carries on, instead of stopping.
 - Agreed that no tracked file is edited while the smoke run is going, so every stage
   records that it ran on exactly the committed code (D-027).
+
+**Session 03 (2026-12-13 to 2026-12-14).** Ran the Rung 0 smoke run to the end.
+- Both small models trained on FineWeb-Edu (the molting one molted 12 times), and each
+  was transplanted to Vietnamese. Every check passed, on exactly the committed code.
+- The molted core started the transplant far below the standard one, and the standard
+  one ended lower. Neither is evidence: the run has no same-domain transplant, so the
+  "practised newborn" confound (C1) is untested, and the models are tiny with one seed.
+- Found why the download step froze twice: a library's thread pool (a set of helper
+  threads kept for background work) waited at exit for a thread that no longer existed.
+  Reproduced it on a small local file, wrote a test that catches it, and fixed it
+  (D-030). The first smoke run most likely froze the same way (D-031).
+- Defined a session, so each log covers one day and one conversation (D-032).
 
 ## 3. Every decision so far
 
@@ -245,8 +258,10 @@ tests and the smoke run can be repeated on exactly the same versions. Gave up: n
 alternative recorded. Change it if: a needed package stops working with these versions.
 
 **D-023 · Ritik launches long runs.** Chose: every long run is started by Ritik in his own
-terminal, kept awake (`caffeinate -i` on the Mac). Why: the first smoke run died with the
-assistant session that started it. Gave up: the convenience of having runs started for
+terminal, kept awake (`caffeinate -i` on the Mac). Why: a run must not depend on the life
+of a chat session, and the person who owns the results should start them. (The first
+smoke run was thought to have died with the assistant session; it most likely hung
+first, D-031.) Gave up: the convenience of having runs started for
 him. Change it if: not expected.
 
 **D-024 · Authorship guard and local tool files.** Chose: a check that fails a push if any
@@ -284,6 +299,23 @@ every commit himself. Change it if: the attribution check ever fails on a commit
 **D-029 · No edits during any run.** Chose: the D-027 rule now covers every run started
 from this folder, not only the smoke run. Why: the dirty-flag reason holds for every run.
 Gave up: editing docs while a run is going. Change it if: not expected.
+
+**D-030 · The download step ends itself.** Chose: once every data file is written and
+closed, the download step ends its process at once (`os._exit`), skipping the cleanup
+where pyarrow (the library that reads the downloaded files) could freeze forever. Why:
+the freeze stopped two smoke runs, and a test reproduces it on a small local file. Gave
+up: nothing measurable; each run now prints a harmless warning about a leftover lock.
+Change it if: a pyarrow version is shown to exit cleanly.
+
+**D-031 · Why the first smoke run stopped.** Chose: a new entry correcting D-023's
+story: the first smoke run most likely froze in its download step, not because the
+assistant session ended. D-023's rule stays. Why: the record should give the likely
+cause. Gave up: nothing. Change it if: not expected.
+
+**D-032 · What a session is.** Chose: a session is one continuous working block; a new
+log starts when the date changes or a new assistant conversation begins, whichever
+comes first. Why: session 02's log grew to three days and several conversations. Gave
+up: one log per piece of work. Change it if: not expected.
 
 ## 4. How the pieces fit
 
@@ -327,7 +359,7 @@ The path from raw text to figures, with the file that does each part:
     tokens per second; that transplants left attention and norms untouched; and each run's
     final validation loss against the standard run's. A missing checkpoint or run folder is
     reported as a FAIL line, and the report goes on to the other runs.
-14. **Safety and records.** `tests/` (90 tests), `scripts/check_attribution.sh` and
+14. **Safety and records.** `tests/` (91 tests), `scripts/check_attribution.sh` and
     `scripts/install_hooks.sh` (the authorship guard), and `docs/`.
 
 ## 5. Risks and open questions
@@ -364,7 +396,8 @@ Open questions:
   transferring MLPs worked better than transferring attention. This is known only from a
   search summary; to confirm before citing. Our transplant test measures it directly.
 - Whether resuming on Sol's GPUs is as exact as on the CPU: to confirm on Sol.
-- Sol's partition and account settings in the job scripts: to confirm in session 03.
+- Sol's partition and account settings in the job scripts: to confirm in session 04
+  (planned as session 03 before D-032).
 - Real throughput (tokens per second) on Sol, which sets the true compute cost: to measure
   in the first Sol job.
 
@@ -431,8 +464,11 @@ Terms not already in `01_IDEA_EXPLAINED.md` §8:
 - **Rung:** one stage of the plan (0: Mac pipeline; 1: kill test; 2: analysis; 3:
   ablations; 4: scale-up).
 - **Seed spread:** how much results vary between seeds; a real effect must exceed it.
+- **Session (log):** one continuous working block; a new log starts when the date
+  changes or a new assistant conversation begins (D-032).
 - **Shard:** one file of tokenized data.
 - **Shrink-and-perturb:** a softer molt: new = 0.3 × old + 0.7 × fresh random values.
 - **Slurm:** the job queue system on Sol.
+- **Thread pool:** a set of helper threads a library keeps for background work.
 - **Transplant:** pairing a frozen core with fresh MLPs and training on a new domain.
 - **uv:** a fast tool that installs Python and packages into a project environment.

@@ -10,12 +10,12 @@ Update at the end of every session. Link the session log that completed each ite
 - [x] Sol job scripts and kill-test launchers (session 01)
 - [x] Documentation: explainer, prior work, plan, code guide, decisions (session 01)
 - [x] `pytest` passes on the Mac (session 02: 47 passed after the restore; 64 with the guard)
-- [ ] First git commit and push to GitHub
+- [x] First git commit and push to GitHub (session 02: `2d4f5b7` and `42441f6`, pushed by Ritik)
 
 ## M1 · Rung 0: pipeline on real data (Mac)
-- [ ] `experiments/mac_smoke.sh` completes
+- [x] `experiments/mac_smoke.sh` completes (session 03: attempt 3; every checker check passed)
 - [ ] Molt spikes and recoveries look sane in `figures/mac_training.png`
-- [ ] Throughput on MPS recorded in the session log
+- [x] Throughput on MPS recorded in the session log (session 03; Mac shared, not clean numbers)
 
 ## M2 · Sol setup
 - [ ] `slurm/setup_env.sh` succeeds; `requirements-lock-sol.txt` committed
