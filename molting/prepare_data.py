@@ -19,6 +19,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from types import TracebackType
 
 import numpy as np
 
@@ -133,12 +134,30 @@ def main(argv: list[str] | None = None) -> None:
     print(f"wrote {out_dir}: {meta['train_tokens']:,} train / {meta['val_tokens']:,} val tokens")
 
 
-if __name__ == "__main__":
-    main()
-    # pyarrow 26 can hang forever in a thread-pool destructor at interpreter exit after a
-    # streamed dataset is left unfinished, as it always is here at --max_tokens (D-030).
-    # Every shard and meta.json is written and closed by now, so end the process without
-    # running C++ static destructors. os._exit also skips flushing, so flush first.
+def _end_process(code: int) -> None:
+    """End the process at once, without running C++ static destructors.
+
+    pyarrow 26 can hang forever in a thread-pool destructor at interpreter exit after a
+    streamed dataset is left unfinished, as it always is here, at --max_tokens or after an
+    error (D-030, D-034). os._exit also skips flushing, so flush first.
+    """
     sys.stdout.flush()
     sys.stderr.flush()
-    os._exit(0)
+    os._exit(code)
+
+
+def _report_and_end(
+    exc_type: type[BaseException], exc: BaseException, tb: TracebackType | None
+) -> None:
+    """Print an uncaught error as Python normally does, then end the process with code 1,
+    the code Python uses for an uncaught error."""
+    sys.__excepthook__(exc_type, exc, tb)
+    _end_process(1)
+
+
+if __name__ == "__main__":
+    # Success ends here once every shard and meta.json is written and closed; an uncaught
+    # error ends in _report_and_end. Neither path reaches the exit that can hang.
+    sys.excepthook = _report_and_end
+    main()
+    _end_process(0)

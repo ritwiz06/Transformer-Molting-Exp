@@ -53,7 +53,7 @@ both molting variants, or the molted model's own loss is more than about 8% wors
 transplant gain. A clean negative result is still worth writing up: it would be evidence
 that attention and MLPs cannot be separated this way.
 
-**Where we are.** The code is written and tested on the Mac (91 tests pass). The Rung 0
+**Where we are.** The code is written and tested on the Mac (92 tests pass). The Rung 0
 smoke run on the Mac (a small real-data run to check the whole pipeline; not a result)
 finished and every check passed. The next step is setting up Sol.
 
@@ -107,6 +107,8 @@ finished and every check passed. The next step is setting up Sol.
   Reproduced it on a small local file, wrote a test that catches it, and fixed it
   (D-030). The first smoke run most likely froze the same way (D-031).
 - Defined a session, so each log covers one day and one conversation (D-032).
+- Marked every decision a later one replaced, so the current ones are easy to see
+  (D-033), and made the download step end itself after an error too (D-034).
 
 ## 3. Every decision so far
 
@@ -317,6 +319,18 @@ log starts when the date changes or a new assistant conversation begins, whichev
 comes first. Why: session 02's log grew to three days and several conversations. Gave
 up: one log per piece of work. Change it if: not expected.
 
+**D-033 · Replaced decisions are marked.** Chose: when a later decision replaces an
+earlier one, in whole or in part, a status line is added at the end of the earlier one
+saying which part and by which entry; its original words never change. Why: the
+decision log's own rule asked for this and four entries lacked it, so a reader could not
+tell which decisions are current. Gave up: nothing. Change it if: not expected.
+
+**D-034 · The download step also ends itself after an error.** Chose: if the download
+step fails, it prints the error as usual and then ends at once with a failure code,
+skipping the same freezing cleanup as D-030. Why: on Sol a failed job that freezes uses
+up its time limit and looks like a different problem. Gave up: Ctrl-C now reports code 1
+instead of the usual 130. Change it if: a pyarrow version is shown to exit cleanly.
+
 ## 4. How the pieces fit
 
 The path from raw text to figures, with the file that does each part:
@@ -359,7 +373,7 @@ The path from raw text to figures, with the file that does each part:
     tokens per second; that transplants left attention and norms untouched; and each run's
     final validation loss against the standard run's. A missing checkpoint or run folder is
     reported as a FAIL line, and the report goes on to the other runs.
-14. **Safety and records.** `tests/` (91 tests), `scripts/check_attribution.sh` and
+14. **Safety and records.** `tests/` (92 tests), `scripts/check_attribution.sh` and
     `scripts/install_hooks.sh` (the authorship guard), and `docs/`.
 
 ## 5. Risks and open questions

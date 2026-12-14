@@ -98,6 +98,7 @@ considered), **Why**.
   trailers or tool signatures in commits.
 - **Note:** disclosure of AI-tool use in a paper follows the venue's policy and is
   separate from git metadata.
+- **Status:** Partly superseded by D-028 (who runs git commits); the rest stands.
 
 ### D-013 · 2026-12-11 · One fixed validation set for all arms
 - **Decision:** validation batches are drawn once with seed 0 from the val split.
@@ -195,6 +196,7 @@ considered), **Why**.
   never launches it.
 - **Why:** a run must not depend on the life of a chat session, and the person who owns
   the results should be the one who starts them.
+- **Status:** Context superseded by D-031; the decision stands.
 
 ### D-024 · 2026-12-13 · Authorship guard and local tool files (extends D-012)
 - **Context:** GitHub lists as contributors every commit author and anyone named in a
@@ -223,6 +225,7 @@ considered), **Why**.
   `git_dirty`).
 - **Why:** no committed file names a tool, the guard's exceptions are explicit and
   tested, and Sol runs are not falsely marked dirty.
+- **Status:** Point 1 superseded by D-028; the rest stands.
 
 ### D-025 · 2026-12-13 · Code-quality and documentation standards
 - **Decision:** code follows these rules: match the existing style; `ruff check` and
@@ -274,6 +277,7 @@ considered), **Why**.
   change was a doc and not code).
 - **Why:** all four stages recording `git_dirty: false` ties every smoke-run result to one
   exact commit, which is worth more than editing docs a few hours earlier.
+- **Status:** Superseded by D-029.
 
 ### D-028 · 2026-12-13 · Commits in Ritik's name by the coding assistant; Ritik pushes
 - **Context:** D-012 and D-024 (point 1) had Ritik run every git write himself. A git
@@ -331,6 +335,7 @@ considered), **Why**.
 - **Why:** the fix sits in our own entry point, where the fault shows, is three lines, and
   does not depend on a timing race. Calling `main()` from Python is unaffected, since the
   early exit is only in the `__main__` block.
+- **Status:** Partly superseded by D-034 (the limit: an error could still hang); the rest stands.
 
 ### D-031 · 2026-12-14 · Correction to D-023's context: attempt 1 most likely hung in its data step
 - **Context:** D-023 says the first smoke run "stopped when that session ended". Attempt
@@ -372,3 +377,40 @@ considered), **Why**.
   into dated logs after the fact (rejected: it rewrites a committed record).
 - **Why:** each log should show what happened on one day in one conversation without
   digging. Boundaries tied to the date and the conversation leave nothing to interpret.
+
+### D-033 · 2026-12-14 · Superseded entries are marked
+- **Context:** this log's header says an entry that a later one supersedes is marked
+  "Superseded by D-xxx". Four were not: D-012 and D-024 point 1 (superseded by D-028),
+  D-023's context (by D-031) and D-027 (by D-029). The rule said one thing and the file
+  did another, and a reader could not see which decisions are current without reading
+  every later entry.
+- **Decision:** each superseded entry gets a `**Status:**` line appended at its end,
+  naming the part that is superseded and the entry that supersedes it, for example
+  "Point 1 superseded by D-028; the rest stands." The original text is never changed.
+  From now on, the change that adds a superseding entry also adds the status line to the
+  old one; D-030's limit, superseded by D-034, is marked that way.
+- **Alternatives:** rely on the new entries naming what they supersede (what happened:
+  the header's rule went unfollowed); rewrite the old entries (rejected: the log is
+  append-only).
+- **Why:** this file is where a reviewer looks first. Searching for "Status:" lists every
+  decision that is no longer fully current.
+
+### D-034 · 2026-12-14 · The data step also ends its own process after an error (extends D-030)
+- **Context:** D-030's fix covered only a clean finish. If `main()` raised after the
+  stream had started, Python printed the error and then took the normal exit, which can
+  hang in the same pyarrow destructor. A test that induces an error hung on its first
+  run, and a manual run hung after printing the error, in the same destructor. On Sol a
+  hung failed job burns walltime and looks like a different problem.
+- **Decision:** supersedes D-030's limit. `python -m molting.prepare_data` installs a
+  `sys.excepthook` (Python's handler for an error nothing caught) that prints the error
+  the usual way and then, after flushing, ends the process with `os._exit(1)`, as the
+  success path ends with code 0. No exception is caught or hidden. Test first: a second
+  test in `tests/test_prepare_data.py` makes the tokenizer raise on its third batch and
+  requires, in three runs, a non-zero exit within 30 s, the error in stderr and no
+  `meta.json`; it failed before the fix and passes after. Argument errors still exit the
+  normal way (code 2), before anything is streamed. Ctrl-C now ends with code 1 instead
+  of 130.
+- **Alternatives:** wrap `main()` in a broad `except` (rejected: the code-quality rules
+  forbid broad excepts, and the hook needs none); keep the limit (rejected: see Context).
+- **Why:** both ways out of the data step now skip the exit that can hang, through one
+  helper.
