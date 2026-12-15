@@ -110,11 +110,18 @@ finished and every check passed. The next step is setting up Sol.
 - Marked every decision a later one replaced, so the current ones are easy to see
   (D-033), and made the download step end itself after an error too (D-034).
 
-**Session 04 (2026-12-15).** Changed how the coding assistant works, then stopped at Sol.
+**Session 04 (2026-12-15).** Changed how the coding assistant works, set up Sol, and
+found that training on Sol reads its data too slowly.
 - The assistant may now push, and it keeps going through planned work instead of waiting
-  for approval at every step (D-035).
-- It could not log in to Sol: Sol needs Ritik's password and a Duo approval, and no
-  login was open to share. The Sol setup waits for that.
+  for approval at every step (D-035). It may also submit Sol jobs itself (D-036).
+- Once Ritik opened a Sol login for it to share, the assistant cloned the code, built the
+  environment, ran all 92 tests on an A100 (all passed) and tokenized both datasets:
+  9.93B tokens of FineWeb-Edu and 303M of Vietnamese.
+- Molt jobs now run on a class account, not the research group's (D-037).
+- The first speed test ran at about 37,000 tokens per second, which would make each core
+  take about 19 hours. The GPU was idle most of the time, waiting for data from the
+  network disk. With made-up data the same GPU ran at about 179,000 tokens per second,
+  about 4 hours per core. Fixing how data is read waits for Ritik's decision.
 
 ## 3. Every decision so far
 
@@ -345,6 +352,19 @@ step suited the recovery work but stalls long, mechanical sessions like the Sol 
 Gave up: Ritik's manual push as a last check before anything is public. Change it if:
 the attribution check ever fails on a push, or an unasked-for change slips through.
 
+**D-036 · The assistant may submit Sol jobs.** Chose: on a cluster, the coding assistant
+submits batch jobs itself, and it never runs long work on a login node. Long runs on
+Ritik's own machines are still started by Ritik (D-023). Why: D-023 was about a process
+that died with its chat session; a batch job runs under the scheduler and does not
+depend on the session that submitted it. Gave up: Ritik starting every Sol job by hand.
+Change it if: a submitted job ever turns out to depend on the session.
+
+**D-037 · Molt jobs use a class account.** Chose: every molt job on Sol is charged to one
+of Ritik's class accounts, set when the job is submitted, not to the research group's
+default account. Why: Ritik's decision about which allocation pays for this project.
+Gave up: the class limits are tighter (2 running and 10 queued jobs at a time, 1 day per
+job). Change it if: Ritik moves the project to another allocation.
+
 ## 4. How the pieces fit
 
 The path from raw text to figures, with the file that does each part:
@@ -424,10 +444,11 @@ Open questions:
   transferring MLPs worked better than transferring attention. This is known only from a
   search summary; to confirm before citing. Our transplant test measures it directly.
 - Whether resuming on Sol's GPUs is as exact as on the CPU: to confirm on Sol.
-- Sol's partition and account settings in the job scripts: to confirm in session 04
-  (planned as session 03 before D-032).
-- Real throughput (tokens per second) on Sol, which sets the true compute cost: to measure
-  in the first Sol job.
+- Sol's partition settings fit the account (checked in session 04); the account is set
+  at submission (D-037).
+- Real throughput on Sol: about 179,000 tokens per second when the GPU is not waiting
+  for data (about 4 A100-hours per core); about 37,000 when reading straight from the
+  network disk. The real-data number after the reading fix: to measure.
 
 ## 6. Questions an advisor or reviewer may ask
 
@@ -462,7 +483,11 @@ Open questions:
 Terms not already in `01_IDEA_EXPLAINED.md` §8:
 
 - **A100-hour:** one hour on one NVIDIA A100 GPU; the unit for compute budgets.
+- **Account and QOS (Slurm):** the account is the allocation a job is charged to; the
+  QOS ("quality of service") sets its limits, such as how many jobs may run at once.
 - **Arm (control):** a training run that differs from the main arm in exactly one way.
+- **Batch job:** work handed to Slurm with `sbatch`; it runs on a compute node later and
+  does not depend on the terminal or session that submitted it.
 - **bf16:** a 16-bit number format that halves memory and speeds up GPUs; used on CUDA only.
 - **Checkpoint:** a saved copy of the full training state, used to resume after a stop.
 - **Core:** a trained model's attention and norms, the part a transplant keeps.
@@ -478,6 +503,10 @@ Terms not already in `01_IDEA_EXPLAINED.md` §8:
 - **JSONL:** a text file with one JSON record per line; a crash loses at most one line.
 - **Kill test (Rung 1):** the main experiment that decides go or no-go.
 - **Lock file:** a list of exact package versions, so an environment can be rebuilt.
+- **Login node / compute node:** the login node is the shared machine you connect to;
+  compute nodes do the work. Long work on a login node is against Sol's rules.
+- **Memory-mapped file (memmap):** a file the program reads as if it were an array in
+  memory; the operating system fetches each part from disk when it is first touched.
 - **Molt:** one event of re-initializing the target weights (the MLPs in the main arm).
 - **Moments (AdamW):** the two running averages AdamW keeps for every weight.
 - **Non-embedding parameters:** all weights except the input and output embeddings; the
@@ -491,6 +520,8 @@ Terms not already in `01_IDEA_EXPLAINED.md` §8:
 - **Rotary embeddings:** a way to give attention word-order information by rotating vectors.
 - **Rung:** one stage of the plan (0: Mac pipeline; 1: kill test; 2: analysis; 3:
   ablations; 4: scale-up).
+- **Scratch:** Sol's large shared disk for data, reached over the network; fast for big
+  reads in order, slow for many small random ones.
 - **Seed spread:** how much results vary between seeds; a real effect must exceed it.
 - **Session (log):** one continuous working block; a new log starts when the date
   changes or a new assistant conversation begins (D-032).
@@ -499,6 +530,8 @@ Terms not already in `01_IDEA_EXPLAINED.md` §8:
   commands reuse for a set time, without logging in again.
 - **Shrink-and-perturb:** a softer molt: new = 0.3 × old + 0.7 × fresh random values.
 - **Slurm:** the job queue system on Sol.
+- **Synthetic data:** made-up tokens used to test the code or measure speed; the loss on
+  it means nothing.
 - **Thread pool:** a set of helper threads a library keeps for background work.
 - **Transplant:** pairing a frozen core with fresh MLPs and training on a new domain.
 - **uv:** a fast tool that installs Python and packages into a project environment.

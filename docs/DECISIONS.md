@@ -459,3 +459,23 @@ considered), **Why**.
   of dozens of jobs, protecting against a failure that batch jobs cannot have).
 - **Why:** the risk D-023 guards against is a run tied to the life of a chat session; a
   batch job is not.
+
+### D-037 · 2026-12-15 · Molt jobs on Sol run on a class account, not the research-group default
+- **Context:** Ritik's Sol login has a research-group account as its default, plus
+  several class accounts. The job scripts name no account, so the first five session 04
+  jobs (environment setup, the GPU tests, both data jobs, and a queued throughput job)
+  went to the research-group default. Ritik asked that molt jobs not use it.
+- **Decision:** every molt job is submitted on one of Ritik's class accounts with the
+  `class` QOS. Ritik allowed any account other than the research-group one; the coding
+  assistant chose the class account of Ritik's primary Sol group. The account and QOS are
+  set at submission with the `SBATCH_ACCOUNT` and `SBATCH_QOS` environment variables,
+  which override the `-q public` line in the job scripts, so the scripts are unchanged
+  and no account name is committed. The jobs that had already run stay as they are
+  (Ritik let the FineWeb-Edu data job finish); the queued throughput job was cancelled
+  and resubmitted on the class account, because Sol does not let a user change the
+  account of a queued job.
+- **Consequences:** the class QOS allows each user 2 running and 10 queued jobs, counted
+  together with Ritik's other class jobs, at most 1 day per job, and per job at most 32
+  CPUs, 4 GPUs and 320 GB. The six cores of one seed run two at a time.
+- **Alternatives:** the research-group default account (Ritik declined it).
+- **Why:** Ritik's decision about which allocation pays for this project.
