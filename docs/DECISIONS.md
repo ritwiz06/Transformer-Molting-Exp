@@ -441,3 +441,21 @@ considered), **Why**.
 - **Why:** approval at every step suited the recovery and authorship work, but it does not
   suit long mechanical sessions, and the attribution guard plus the pre-push hook already
   protect what the push rule was protecting.
+
+### D-036 · 2026-12-15 · The coding assistant may submit cluster batch jobs (clarifies D-023)
+- **Context:** D-023 says Ritik launches every long run, and its decision lists Sol jobs
+  among them. Its reason was a process started from a coding assistant session, which
+  died when that session ended. A Slurm batch job is different: `sbatch` hands the job to
+  the scheduler, returns a job id and exits, and the job runs on a compute node whether or
+  not the submitting session is still alive.
+- **Decision:** clarifies D-023 rather than replacing it. Long runs on Ritik's own
+  machines are still launched by Ritik outside assistant sessions. On a cluster the coding
+  assistant may submit batch jobs itself, and it never runs long work directly on a login
+  node, which Sol's rules forbid and which would recreate the D-023 failure. Ritik also
+  approved, for session 04, the data job (the FineWeb-Edu `sample-10BT` and 300M
+  Vietnamese token downloads already planned in D-007 and the experiment plan) and the
+  short d12 throughput job.
+- **Alternatives:** keep every Sol submission with Ritik (one more manual step for each
+  of dozens of jobs, protecting against a failure that batch jobs cannot have).
+- **Why:** the risk D-023 guards against is a run tied to the life of a chat session; a
+  batch job is not.
