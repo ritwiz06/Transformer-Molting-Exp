@@ -5,7 +5,7 @@ every session (D-025). Every technical term gets a one-line definition the first
 appears or in the glossary at the end. Where something is not yet checked, it says
 "to confirm".
 
-Last updated: session 03 (2026-12-13 to 2026-12-14).
+Last updated: session 04 (2026-12-15).
 
 ## 1. The project in one page
 
@@ -109,6 +109,12 @@ finished and every check passed. The next step is setting up Sol.
 - Defined a session, so each log covers one day and one conversation (D-032).
 - Marked every decision a later one replaced, so the current ones are easy to see
   (D-033), and made the download step end itself after an error too (D-034).
+
+**Session 04 (2026-12-15).** Changed how the coding assistant works, then stopped at Sol.
+- The assistant may now push, and it keeps going through planned work instead of waiting
+  for approval at every step (D-035).
+- It could not log in to Sol: Sol needs Ritik's password and a Duo approval, and no
+  login was open to share. The Sol setup waits for that.
 
 ## 3. Every decision so far
 
@@ -331,6 +337,14 @@ skipping the same freezing cleanup as D-030. Why: on Sol a failed job that freez
 up its time limit and looks like a different problem. Gave up: Ctrl-C now reports code 1
 instead of the usual 130. Change it if: a pyarrow version is shown to exit cleanly.
 
+**D-035 · The assistant pushes and keeps going.** Chose: the coding assistant may push
+(the pre-push hook still checks every push), and it continues through planned work,
+stopping only for science changes, unapproved edits, unclear failures, cost or quota
+decisions, or anything needing Ritik's credentials or judgement. Why: approval at every
+step suited the recovery work but stalls long, mechanical sessions like the Sol setup.
+Gave up: Ritik's manual push as a last check before anything is public. Change it if:
+the attribution check ever fails on a push, or an unasked-for change slips through.
+
 ## 4. How the pieces fit
 
 The path from raw text to figures, with the file that does each part:
@@ -481,6 +495,8 @@ Terms not already in `01_IDEA_EXPLAINED.md` §8:
 - **Session (log):** one continuous working block; a new log starts when the date
   changes or a new assistant conversation begins (D-032).
 - **Shard:** one file of tokenized data.
+- **SSH connection sharing (ControlMaster):** one logged-in SSH connection that later
+  commands reuse for a set time, without logging in again.
 - **Shrink-and-perturb:** a softer molt: new = 0.3 × old + 0.7 × fresh random values.
 - **Slurm:** the job queue system on Sol.
 - **Thread pool:** a set of helper threads a library keeps for background work.

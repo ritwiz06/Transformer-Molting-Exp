@@ -298,6 +298,7 @@ considered), **Why**.
 - **Why:** authorship comes from the git identity, which stays Ritik's, and the guard and
   the pre-push hook check every commit before it leaves the machine. Keeping the push with
   Ritik leaves one human check before anything becomes public.
+- **Status:** Partly superseded by D-035 (pushing: the coding assistant may now push); the rest stands.
 
 ### D-029 · 2026-12-13 · No edits to tracked files while any run from this folder is active
 - **Decision:** supersedes D-027. The rule now covers any run launched from this folder,
@@ -414,3 +415,29 @@ considered), **Why**.
   forbid broad excepts, and the hook needs none); keep the limit (rejected: see Context).
 - **Why:** both ways out of the data step now skip the exit that can hang, through one
   helper.
+
+### D-035 · 2026-12-15 · The coding assistant may push, and works through planned work without stopping
+- **Context:** D-028 let the coding assistant commit in Ritik's name but kept every push
+  with Ritik, as a last human check. Most session prompts also asked it to stop at every
+  checkpoint and wait for approval. Both suited the recovery and authorship work of
+  sessions 02 and 03. Session 04 on Sol is long and mostly mechanical, and stopping after
+  every small step would stall it.
+- **Decision:** supersedes D-028 on pushing. The coding assistant may push to origin. The
+  pre-push hook runs the attribution check on every push; if it fails, the assistant
+  stops and tells Ritik, and it never uses `--no-verify` or `--force`. It still never
+  tags, merges, rebases, amends or rewrites history, and never opens pull requests or
+  issues. After each push it shows the push output and confirms the branch is in sync. A
+  new "Autonomy" section in its instructions file tells it to continue through work
+  already planned in the session prompt, the experiment plan or the progress file, and to
+  stop and ask only when a change would alter the science (model, data, schedule, seeds,
+  arms, controls), a change would edit existing content Ritik has not approved, something
+  fails and the cause is unclear, a cost or quota decision arises (long jobs, large
+  downloads), or the next step needs Ritik's credentials or a decision only Ritik can
+  make. It reports at natural boundaries: a finished milestone, a submitted job, arriving
+  results, or a stop.
+- **Alternatives:** keep approval at every step (stalls long mechanical sessions); keep
+  every push with Ritik (one more manual step each session, while the hook already checks
+  every push).
+- **Why:** approval at every step suited the recovery and authorship work, but it does not
+  suit long mechanical sessions, and the attribution guard plus the pre-push hook already
+  protect what the push rule was protecting.
