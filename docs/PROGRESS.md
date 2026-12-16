@@ -24,7 +24,7 @@ Update at the end of every session. Link the session log that completed each ite
 
 ## M3 · Rung 1: kill test
 - [x] Seed 0: six cores (session 05: all finished on `bdb5668`, checker passed; the dormant control reset almost nothing, a question for Ritik)
-- [ ] Seed 0: transplants, baselines and probes (session 05: 22 jobs queued)
+- [x] Seed 0: transplants, baselines and probes (session 05: all 22 done, checker passed on all 16 transplants)
 - [ ] Seed 1: six cores, transplants, probes
 - [ ] Figures 1, 1b, 2, 3
 - [ ] **Go / no-go decision** recorded in DECISIONS.md

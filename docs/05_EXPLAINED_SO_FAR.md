@@ -150,6 +150,13 @@ queued.
   (3 of 36,864 under ReDo's line), so quiet units do not pile up here (D-044). In the
   molted model the first layer's MLP is almost silent. Seed 1 waits for the decision on
   the dormant control, so all six arms run on the same code (D-016).
+- The quiet first layer appears only in the two arms that molt MLPs (D-045), and those
+  two arms are the worst at the induction probe (copying a repeated random sequence).
+- All 16 transplants and 6 probe jobs finished and passed their checks. The molted cores
+  learned Vietnamese faster than the standard core, but learned FineWeb-Edu, the domain
+  they were trained on, faster by even more. The plan calls that the "practised newborn"
+  pattern (C1): the core may just be good at working with fresh MLPs, wherever it is
+  used. On seed 0 the go criteria are not met; seed 1 decides.
 
 ## 3. Every decision so far
 
@@ -443,6 +450,17 @@ are almost all active (3 of 36,864 under ReDo's line), as a result for the write
 only a fault of the control. Why: the plasticity story behind C3 assumes quiet units
 build up during training, and in this model they do not. Gave up: nothing; which
 dormant control to run is still Ritik's open decision. Change it if: seed 1 disagrees.
+
+**D-045 · Layer 0 goes quiet in the molted models: an observation.** Chose: record that in
+both arms that molt the MLPs, the first layer's MLP is almost silent (about 50 times
+quieter than in the standard model in `molt_mlp`, about 750 times in the shrink arm),
+while arms that reset attention or random weights look normal. One seed, no
+interpretation. Two readings point opposite ways: attention learned to work around a
+layer that kept being wiped (adaptation), or that layer never recovered (damage). Why
+record it: it is the first thing that looks like a mechanism, and it bears on C8 (the
+first layer's MLP may be part of the copying circuit) and the planned "never molt layer
+0" ablation. The plan now reads each layer's activity and the induction probe in every
+seed. Change it if: seed 1 does not show it.
 
 ## 4. How the pieces fit
 
