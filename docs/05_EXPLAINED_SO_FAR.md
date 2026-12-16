@@ -146,6 +146,10 @@ queued.
   of 10 queued jobs (D-042).
 - Nothing is read into the results yet: they are from one seed (C9), and the thesis is
   tested on the transplants, not on the pretraining loss.
+- Measured how active every MLP unit is. In the standard model almost every unit works
+  (3 of 36,864 under ReDo's line), so quiet units do not pile up here (D-044). In the
+  molted model the first layer's MLP is almost silent. Seed 1 waits for the decision on
+  the dormant control, so all six arms run on the same code (D-016).
 
 ## 3. Every decision so far
 
@@ -424,6 +428,21 @@ on queued jobs, because Sol accepted 22 at once; the 960 GPU-minute limit on run
 jobs still decides how many run together. Why: later seeds should be planned against the
 limits Sol applies. Gave up: nothing; it corrects a record. Change it if: Sol starts
 refusing submissions.
+
+**D-043 · Records-only commits are reported afterwards.** Chose: a commit that only
+changes records (session logs, decisions, progress, the run registry, this document)
+is made without first showing Ritik its message and file list, and is reported after.
+Anything touching code, tests, job scripts or the plan is still shown first. Why: the
+preview protects what runs or what is claimed; records only describe what happened.
+Gave up: a look at every commit before it is made. Change it if: a records commit ever
+carries something it should not.
+
+**D-044 · Dormant units do not pile up here: a finding.** Chose: record that ReDo's rule
+found almost nothing to reset (4 units in 15 molts), and that a standard model's units
+are almost all active (3 of 36,864 under ReDo's line), as a result for the write-up, not
+only a fault of the control. Why: the plasticity story behind C3 assumes quiet units
+build up during training, and in this model they do not. Gave up: nothing; which
+dormant control to run is still Ritik's open decision. Change it if: seed 1 disagrees.
 
 ## 4. How the pieces fit
 

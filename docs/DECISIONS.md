@@ -588,3 +588,40 @@ considered), **Why**.
   time, each counting 240. D-039's per-job limits and D-037's choice of account stand.
 - **Alternatives:** edit D-039's text (rejected: this log is append-only).
 - **Why:** later seeds are planned against the limit Sol applies, not the one it lists.
+
+### D-043 · 2026-12-16 · Records-only commits are reported afterwards, not previewed
+- **Context:** the project rules asked to see every commit's full message and file list
+  before committing. On 2026-12-15 `ed7953e`, which changed only records, was committed
+  without that preview; the coding assistant reported it in session 05. Ritik asked for
+  the rule to say plainly which commits need the preview.
+- **Decision:** a commit that changes nothing but the files named under Records in the
+  rules (the session logs, `DECISIONS.md`, `PROGRESS.md`, the run registry and
+  `05_EXPLAINED_SO_FAR.md`) is made without a preview, and its message and file list are
+  reported afterwards. Any commit touching anything else (code, tests, job scripts, the
+  plan or other docs) is previewed as before. Every commit still gets the attribution
+  check, with its hash and output shown afterwards. Git rule 9 now says this.
+- **Alternatives:** preview every commit (rejected: records change after every job and
+  result and carry no code); preview none (rejected: code, tests, job scripts and the
+  plan change what runs or what is claimed).
+- **Why:** Ritik's decision: keep the preview where it protects something, and make the
+  rule unambiguous.
+
+### D-044 · 2026-12-16 · ReDo's dormant units do not accumulate at d12: a finding
+- **Context:** the dormant control uses ReDo's rule: at each molt it resets the MLP units
+  whose mean absolute activation on one batch is at most 0.1 times their layer's average.
+  In `ctrl_dormant_s0` its 15 molts reset 4 units in all (1 at step 4,500, 1 at 6,000, 2
+  at 7,000), and 12 reset nothing. A measurement on 524,288 held-out FineWeb-Edu tokens
+  (session 05, job 4355373) agrees: in `standard_s0`'s final model 3 of 36,864 MLP units
+  (0.008%) score at most 0.1, and 0.57% at most 0.5. In `molt_mlp_s0`'s final model, whose
+  MLPs were last re-initialized 2,036 steps before the end, 1,520 units (4.1%) score at
+  most 0.1: 1,413 of layer 0's 3,072, 104 in layer 1 and 3 in layer 2. Its layer 0 MLP's
+  average activation is 0.0030, against 0.1636 in the standard model.
+- **Decision:** treat this as a result, not only as a fault of the control: at d12 on
+  2.5B tokens of FineWeb-Edu, with GELU MLPs, units that ReDo counts as dormant do not
+  accumulate in standard training. It goes in the write-up whichever dormant control is
+  run in the end. Which control that is stays open: Ritik decides with the activity
+  measurement and the seed 0 transplants together.
+- **Alternatives:** record it only as a fault of the control (rejected: the plasticity
+  story that C3 tests assumes dormant units build up, and here they do not).
+- **Why:** Ritik's decision. One seed so far (C9); the same measurement on seed 1's cores
+  will check it.
