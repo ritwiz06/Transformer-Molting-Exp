@@ -127,6 +127,25 @@ found that training on Sol reads its data too slowly.
 - Two runs with identical data and seed still drift apart in the fourth decimal of the
   loss on the GPU, because the GPU adds numbers in a slightly different order each run.
 - The class account's real limit is 960 GPU-minutes of running jobs at once (D-039).
+- Ritik accepted that tiny GPU noise instead of forcing slower exact arithmetic (D-040),
+  and gave pretraining jobs 6 hours so two cores run at once (D-041). The six seed 0
+  cores were submitted that evening.
+
+**Session 05 (2026-12-16).** The six seed 0 cores finished and their follow-ups were
+queued.
+- Every core finished in about 4 hours, on exactly the committed code, and every check
+  passed: no broken numbers, loss falling, 15 molts at the planned steps in each molting
+  arm, and every molt recovered before the next one.
+- One control did not do its job. The dormant control resets MLP units that have gone
+  quiet, using ReDo's rule (quiet means under a tenth of the layer's average activity).
+  In this model almost no unit is that quiet: it found 4 in 15 molts. So it behaved like
+  a second standard run, and the question it should answer (C3, plasticity or a portable
+  core) is still open. That is a science decision for Ritik.
+- All 22 follow-up jobs (transplants to Vietnamese and back to FineWeb-Edu, the two
+  baselines, and the probes) were accepted at once: Sol does not apply its listed limit
+  of 10 queued jobs (D-042).
+- Nothing is read into the results yet: they are from one seed (C9), and the thesis is
+  tested on the transplants, not on the pretraining loss.
 
 ## 3. Every decision so far
 
@@ -385,6 +404,27 @@ time limit), not the 2-running-jobs limit it lists but does not apply. Why: a 12
 core counts 720, so only one would run at a time. Gave up: nothing; it corrects a
 record. Change it if: Sol changes its limits.
 
+**D-040 · Accept the GPU's run-to-run noise.** Chose: keep the GPU's fast arithmetic,
+which adds numbers in a slightly different order on each run, so two identical runs
+differ in the fourth decimal of the loss. Arms share data, data order, starting weights
+and schedule exactly, but are not bit-identical in loss. Why: the noise is far smaller
+than the spread between seeds, which is what the go criteria are measured against.
+Gave up: bit-identical arms on the GPU (they still are on the CPU, where the tests run).
+Change it if: a result ever hinges on a difference near that noise.
+
+**D-041 · Pretraining jobs ask for 6 hours.** Chose: a 6-hour limit per core. Why: a core
+takes about 4 hours, and two 6-hour jobs fit the 960 GPU-minute limit (2 × 360 = 720),
+so two cores run at once with 2 hours to spare. Gave up: a margin big enough for a much
+slower node; a job that does run out resumes from its last checkpoint (proven on the
+CPU, not yet on the GPU). Change it if: a
+core ever comes close to 6 hours.
+
+**D-042 · Correction to D-039's queue limit.** Chose: plan as if there is no 10-job limit
+on queued jobs, because Sol accepted 22 at once; the 960 GPU-minute limit on running
+jobs still decides how many run together. Why: later seeds should be planned against the
+limits Sol applies. Gave up: nothing; it corrects a record. Change it if: Sol starts
+refusing submissions.
+
 ## 4. How the pieces fit
 
 The path from raw text to figures, with the file that does each part:
@@ -469,8 +509,10 @@ Open questions:
   at submission (D-037).
 - Real throughput on Sol: 182,560 tokens per second on real data read from memory,
   about 4.0 A100-hours per core (D-038). Transplant speed: to measure.
-- Whether to force bit-exact GPU arithmetic, so arms differ by nothing but the molt
-  target: Ritik's decision; it costs speed by an amount not yet measured.
+- Bit-exact GPU arithmetic: decided against (D-040); the noise is far below the seed
+  spread.
+- The dormant control found almost no quiet units at ReDo's threshold in seed 0, so C3
+  is not yet tested. How to change it is Ritik's decision (session 05).
 
 ## 6. Questions an advisor or reviewer may ask
 
@@ -521,6 +563,7 @@ Terms not already in `01_IDEA_EXPLAINED.md` §8:
 - **EMA (exponential moving average):** a smoothed running average; used for the loss.
 - **Embedding:** the table that turns each token id into a vector the model can use.
 - **Freeze:** stop a part of the model from being updated during training.
+- **GELU:** the smooth activation our MLPs use; unlike ReLU it is rarely exactly zero.
 - **Gradient accumulation:** adding up gradients over several small batches before one
   update, to reach a large batch on limited memory.
 - **GPU-minutes:** GPUs times minutes; Sol caps the total a user's running class jobs
@@ -540,6 +583,10 @@ Terms not already in `01_IDEA_EXPLAINED.md` §8:
 - **Pre-push hook:** a script git runs before every push; it can stop the push.
 - **Preemption:** the cluster stopping a job early; the job then resumes from a checkpoint.
 - **QK norm:** rescaling attention's queries and keys so its scores cannot blow up.
+- **Recovery (after a molt):** the steps until the smoothed training loss is back to
+  its value just before the molt.
+- **ReDo:** a published method that resets MLP units whose activity is under a set
+  share (0.1) of their layer's average; our dormant control uses its rule.
 - **Rewarm:** after a molt, the reset weights take a growing share of their normal update
   over 200 steps.
 - **RMSNorm:** a layer that rescales each vector to a standard size, with a learned scale.
@@ -552,6 +599,7 @@ Terms not already in `01_IDEA_EXPLAINED.md` §8:
 - **Session (log):** one continuous working block; a new log starts when the date
   changes or a new assistant conversation begins (D-032).
 - **Shard:** one file of tokenized data.
+- **Spike (after a molt):** the validation loss right after a molt minus right before.
 - **SSH connection sharing (ControlMaster):** one logged-in SSH connection that later
   commands reuse for a set time, without logging in again.
 - **Shrink-and-perturb:** a softer molt: new = 0.3 × old + 0.7 × fresh random values.

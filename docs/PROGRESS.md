@@ -23,8 +23,8 @@ Update at the end of every session. Link the session log that completed each ite
 - [x] One short d12 test job: measured tokens/s, memory; compute table updated (session 04: 182,560 tok/s, about 4.0 A100-hours per core, D-038)
 
 ## M3 · Rung 1: kill test
-- [ ] Seed 0: six cores
-- [ ] Seed 0: transplants, baselines and probes
+- [x] Seed 0: six cores (session 05: all finished on `bdb5668`, checker passed; the dormant control reset almost nothing, a question for Ritik)
+- [ ] Seed 0: transplants, baselines and probes (session 05: 22 jobs queued)
 - [ ] Seed 1: six cores, transplants, probes
 - [ ] Figures 1, 1b, 2, 3
 - [ ] **Go / no-go decision** recorded in DECISIONS.md

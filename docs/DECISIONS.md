@@ -541,6 +541,7 @@ considered), **Why**.
 - **Alternatives:** edit D-037's text (rejected: this log is append-only).
 - **Why:** seed 0 has to be planned against the limit Sol applies, not the one it lists
   but does not apply.
+- **Status:** Superseded in part by D-042 (the queued-job limit); the rest stands.
 
 ### D-040 · 2026-12-15 · Accept GPU run-to-run noise; no forced deterministic kernels
 - **Context:** in session 04 the file reader and the in-memory reader gave identical
@@ -576,3 +577,14 @@ considered), **Why**.
   a 1-hour margin, which would need a proven GPU resume first).
 - **Why:** Ritik's decision: half the wall time of 12 hours, with a margin that needs no
   new verification.
+
+### D-042 · 2026-12-16 · Correction to D-039: the 10-queued-jobs limit is not applied either
+- **Context:** D-039 keeps the class QOS's limit of 10 queued jobs per user. On 2026-12-16
+  Sol accepted all 22 seed 0 follow-up jobs (16 transplants, 6 probes) in one run of
+  `experiments/killtest_followups.sh`, with an empty queue before it.
+- **Decision:** supersedes D-039 in part: the listed queued-job limit is not applied, so
+  the follow-up launcher submits a whole seed at once. The 960 GPU-minute limit on
+  running jobs stands and alone sets how many jobs run together: four transplants at a
+  time, each counting 240. D-039's per-job limits and D-037's choice of account stand.
+- **Alternatives:** edit D-039's text (rejected: this log is append-only).
+- **Why:** later seeds are planned against the limit Sol applies, not the one it lists.
