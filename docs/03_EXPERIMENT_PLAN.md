@@ -26,6 +26,11 @@ Goal for the first public result: a preprint and a demo (D-002). Venue decided l
 | early gap that closes by 200M tokens | induction-circuit head start (C2) |
 | nothing beats standard | no-go; write up the negative result with the transplant protocol |
 
+Arms share their data, data order, initialization and schedule exactly, but on the GPU
+their losses are not bit-identical: the order of sums changes from run to run and moved
+the loss in the fourth decimal within 30 steps (D-040). That noise is far smaller than
+the seed spread the go criteria are measured against.
+
 ## 3. Rungs
 
 ### Rung 0: pipeline (Mac, days 1–3)

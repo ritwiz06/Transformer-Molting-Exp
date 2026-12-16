@@ -541,3 +541,38 @@ considered), **Why**.
 - **Alternatives:** edit D-037's text (rejected: this log is append-only).
 - **Why:** seed 0 has to be planned against the limit Sol applies, not the one it lists
   but does not apply.
+
+### D-040 · 2026-12-15 · Accept GPU run-to-run noise; no forced deterministic kernels
+- **Context:** in session 04 the file reader and the in-memory reader gave identical
+  batches, checked on Sol's real shards, yet their training losses on the GPU matched to
+  every printed digit only up to step 20 and differed in the fourth decimal from step 30
+  (8.9242 against 8.9243 at step 30). A repeat of the in-memory run, with the same reader
+  and seed, differed from the first by the same amount. So the cause is the order in
+  which the GPU adds numbers, which changes from run to run, not the data path. The code
+  does not ask for deterministic GPU algorithms.
+- **Decision:** accept this noise. The arms are identical in data, data order,
+  initialization and schedule, but they are not bit-identical in loss: every run also
+  carries this run-to-run arithmetic noise. It is far smaller than the seed spread that
+  the go criteria are measured against, and two seeds per arm exist to measure
+  run-to-run variation. Bit-exact reruns, and the bit-exact resume the tests check, hold
+  on the CPU only. The experiment plan's "Reading the results" section says so.
+- **Alternatives:** force deterministic GPU kernels: slower by an amount not measured,
+  to remove noise the statistics already absorb.
+- **Why:** Ritik's decision. Written down so that "identical data order" is never read
+  as "identical losses".
+
+### D-041 · 2026-12-15 · Pretraining jobs ask for 6 hours
+- **Context:** a d12 core takes about 4.0 A100-hours (D-038). The class QOS caps one
+  user's running jobs at 960 GPU-minutes, each job counting its GPUs times its time limit
+  (D-039). With the old 12-hour limit one core counted 720, so only one could run at a
+  time.
+- **Decision:** `slurm/pretrain.sbatch` asks for 6 hours. Two cores run at once (720
+  GPU-minutes, leaving 240 for Ritik's other class jobs or one transplant), and a 4-hour
+  core has 2 hours to spare, so no resume proof is needed first. A test checks both. A
+  job that does time out is resubmitted with the same command and resumes, as before;
+  that resume is proven on the CPU but not yet on the GPU.
+- **Alternatives:** 12 hours (one core at a time, about 24 hours of cores per seed, and
+  two-thirds of the allowance held for time no core uses); 5 hours (three at a time, but
+  a 1-hour margin, which would need a proven GPU resume first).
+- **Why:** Ritik's decision: half the wall time of 12 hours, with a margin that needs no
+  new verification.

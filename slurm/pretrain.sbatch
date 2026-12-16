@@ -5,7 +5,7 @@
 #SBATCH -G a100:1
 #SBATCH -c 8
 #SBATCH --mem=64G
-#SBATCH -t 0-12:00:00
+#SBATCH -t 0-06:00:00
 #SBATCH -o logs/slurm/%x-%j.out
 #SBATCH -e logs/slurm/%x-%j.err
 #SBATCH --export=NONE
@@ -15,6 +15,8 @@
 # All arguments go to `python -m molting.train`. Re-submitting the same command resumes
 # from runs/<run_name>/ckpt_last.pt, so a job that hits its time limit loses at most
 # train.ckpt_every steps.
+# 6 hours: a d12 core takes about 4 (D-038), and two 6-hour jobs fit the class QOS's
+# 960 GPU-minutes per user (D-039, D-041).
 set -euo pipefail
 
 # Conda activation scripts can reference unset variables, so relax -u around them.
