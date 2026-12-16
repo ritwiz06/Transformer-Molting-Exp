@@ -118,15 +118,16 @@ at this size.
 |:-|:-|
 | one d12 core, 2.5B tokens | about 2.4e18 FLOPs; measured about 4.0 A100-hours |
 | six arms × two seeds | about 48 A100-hours |
-| transplants (16 per seed, 200M tokens each, about 0.35 A100-hours each, not yet measured) | about 6 A100-hours per seed |
-| Rung 1 total, two seeds | about 60 A100-hours |
+| transplants (16 per seed, 200M tokens each, measured 0.33 to 0.36 A100-hours each) | about 5.4 A100-hours per seed |
+| Rung 1 total, two seeds | about 59 A100-hours |
 
 Measured in session 04 on an A100-SXM4-80GB (`sol_throughput_d12_inmem`): a median of
 182,560 tokens/s with the shards read into memory, so one core takes about 4.0 hours
-including evaluations, checkpoints and start-up, inside one 12-hour job. Reading the
+including evaluations, checkpoints and start-up, inside one 6-hour job (D-041). Reading the
 shards straight from scratch gave about 37,000 tokens/s, about 19 hours per core
-(D-038). The transplant figure assumes the same speed per token; measure it in the first
-transplant job.
+(D-038). Measured in session 05: the 16 seed 0 transplants took 19 min 31 s to 21 min
+50 s each, 5.4 A100-hours in all, including start-up and evaluations; the 6 probe jobs
+took about 15 s each.
 
 ## 6. Data
 
