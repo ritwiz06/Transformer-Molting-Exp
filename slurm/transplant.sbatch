@@ -23,4 +23,5 @@ set -u
 cd "$SLURM_SUBMIT_DIR"
 
 echo "job ${SLURM_JOB_ID} on $(hostname) at $(date -Is)"
-python -m molting.transplant --compile "$@"
+# Shards are read into memory once: random reads from scratch are too slow (D-038).
+python -m molting.transplant --compile --data_in_memory "$@"

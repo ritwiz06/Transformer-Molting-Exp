@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
+import numpy as np
 import torch
 
 from molting.config import PRESETS, ModelConfig, MoltConfig, TrainConfig
@@ -38,3 +42,23 @@ def model_opt_molter(target: str = "mlp", total_steps: int = 100, **molt_kw):
 
 def snapshot(model: GPT) -> dict[str, torch.Tensor]:
     return {name: p.detach().clone() for name, p in model.named_parameters()}
+
+
+def write_shards(
+    path: Path, train_lengths: tuple[int, ...] = (3000, 5000, 4000), val_length: int = 4000
+) -> Path:
+    """Tiny train and val shards plus meta.json, in the format molting.prepare_data writes.
+    Shards of different lengths make the length-weighted shard choice matter."""
+    path.mkdir(parents=True)
+    rng = np.random.default_rng(0)
+    for i, n in enumerate(train_lengths):
+        rng.integers(0, TINY_VOCAB, size=n, dtype=np.uint16).tofile(path / f"train_{i:04d}.bin")
+    rng.integers(0, TINY_VOCAB, size=val_length, dtype=np.uint16).tofile(path / "val_0000.bin")
+    meta = {
+        "vocab_size": TINY_VOCAB,
+        "train_tokens": sum(train_lengths),
+        "val_tokens": val_length,
+        "train_shards": len(train_lengths),
+    }
+    (path / "meta.json").write_text(json.dumps(meta))
+    return path

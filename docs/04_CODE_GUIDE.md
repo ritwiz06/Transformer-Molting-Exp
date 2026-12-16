@@ -126,4 +126,5 @@ that exist in the training data's vocabulary (the model's padded ids are exclude
 | `test_molt.py` | each target resets exactly the right entries and moments; shrink; schedule; rewarm; dormant detection; state round trip |
 | `test_optim_and_config.py` | param groups, LR schedules, CLI precedence, config validation |
 | `test_runtime_and_logs.py` | named random streams never coincide; event de-duplication after resume |
-| `test_end_to_end.py` | real training on synthetic data; molts at the right steps; resume after a simulated preemption gives bit-identical weights for the mlp, random and dormant targets; transplant freezes attention and regrows MLPs; probes run |
+| `test_data.py` | the in-memory shard reader gives exactly the file reader's batches, for the training stream and the dormant probe stream; both streams share one copy (D-038) |
+| `test_end_to_end.py` | real training on synthetic data; molts at the right steps; resume after a simulated preemption gives bit-identical weights for the mlp, random and dormant targets, also with shards read into memory; transplant freezes attention and regrows MLPs; training and transplants match bit for bit whichever shard reader is used; probes run |

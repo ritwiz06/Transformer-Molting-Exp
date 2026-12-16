@@ -27,4 +27,6 @@ cd "$SLURM_SUBMIT_DIR"
 echo "job ${SLURM_JOB_ID} on $(hostname) at $(date -Is)"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 
-python -m molting.train --train.compile true "$@"
+# Shards are read into memory once (about 20 GB for FineWeb-Edu, inside --mem): random
+# reads from scratch are too slow to keep the GPU busy (D-038).
+python -m molting.train --train.compile true --data.in_memory true "$@"

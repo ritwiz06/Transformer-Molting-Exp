@@ -16,6 +16,7 @@ CPU smoke runs and needs no downloads.
 
 from __future__ import annotations
 
+import functools
 import json
 from pathlib import Path
 from typing import Any, Protocol
@@ -51,14 +52,28 @@ def read_meta(path: str | Path) -> dict[str, Any]:
     return json.loads(meta_path.read_text())
 
 
+@functools.cache
+def _load_shard(file: Path) -> np.ndarray:
+    """A whole shard read into RAM, once per process, so every stream over the same files
+    shares one read-only copy (the training stream and the dormant probe stream, D-038)."""
+    shard = np.fromfile(file, dtype=np.uint16)
+    shard.setflags(write=False)
+    return shard
+
+
 class ShardStream:
-    def __init__(self, path: str | Path, split: str, seq_len: int, seed: int) -> None:
+    def __init__(
+        self, path: str | Path, split: str, seq_len: int, seed: int, in_memory: bool = False
+    ) -> None:
         files = sorted(Path(path).glob(f"{split}_*.bin"))
         if not files:
             raise FileNotFoundError(f"no {split}_*.bin shards in {path}")
         self.vocab_size = int(read_meta(path)["vocab_size"])
         self.seq_len = seq_len
-        shards = [np.memmap(f, dtype=np.uint16, mode="r") for f in files]
+        if in_memory:
+            shards = [_load_shard(f.resolve()) for f in files]
+        else:
+            shards = [np.memmap(f, dtype=np.uint16, mode="r") for f in files]
         self.shards = [s for s in shards if len(s) > seq_len + 1]
         if not self.shards:
             raise ValueError(f"all {split} shards in {path} are shorter than seq_len + 1")
@@ -116,7 +131,7 @@ class SyntheticStream:
 
 def build_stream(cfg: DataConfig, split: str, seed: int) -> TokenStream:
     if cfg.source == "shards":
-        return ShardStream(cfg.path, split, cfg.seq_len, seed)
+        return ShardStream(cfg.path, split, cfg.seq_len, seed, cfg.in_memory)
     if cfg.source == "synthetic":
         # Different seeds per split keep train and val samples distinct.
         offset = {"train": 0, "val": 10_000}[split]

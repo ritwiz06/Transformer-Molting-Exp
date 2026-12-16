@@ -1,7 +1,9 @@
 """End-to-end runs on synthetic tokens: pretrain (baseline and molting), resume after a
 simulated preemption, transplant, and probe. About 20 seconds on a laptop CPU."""
 
+import json
 import math
+from pathlib import Path
 
 import pytest
 import torch
@@ -9,6 +11,7 @@ import torch
 import molting.train as train_mod
 from molting import probe, transplant
 from molting.runlog import dedupe_events, read_jsonl
+from tests.helpers import write_shards
 
 SEQ, MICRO = 64, 8
 STEPS = 40
@@ -53,6 +56,43 @@ def train_flags(tmp_path, run_name, *extra):
 MOLT = ("--molt.target", "mlp", "--molt.every", "8")
 
 
+def shard_flags(path: Path, in_memory: bool) -> tuple[str, ...]:
+    return (
+        "--data.source",
+        "shards",
+        "--data.path",
+        str(path),
+        "--data.in_memory",
+        str(in_memory).lower(),
+    )
+
+
+def transplant_flags(tmp_path, *extra):
+    return [
+        "--data_source",
+        "synthetic",
+        "--seq_len",
+        str(SEQ),
+        "--tokens",
+        str(SEQ * MICRO * 20),
+        "--micro_batch",
+        str(MICRO),
+        "--batch_tokens",
+        str(SEQ * MICRO),
+        "--n_evals",
+        "5",
+        "--eval_tokens",
+        "1024",
+        "--warmup_steps",
+        "2",
+        "--runs_dir",
+        str(tmp_path),
+        "--device",
+        "cpu",
+        *extra,
+    ]
+
+
 def test_baseline_learns_and_molting_runs_on_schedule(tmp_path):
     base = train_mod.main(train_flags(tmp_path, "base"))
     val = [
@@ -69,6 +109,7 @@ def test_baseline_learns_and_molting_runs_on_schedule(tmp_path):
     assert (tmp_path / "molt" / "SUMMARY.md").exists()
 
 
+@pytest.mark.parametrize("data", ["synthetic", "shards_in_memory"])
 @pytest.mark.parametrize(
     "molt_flags",
     [
@@ -80,11 +121,14 @@ def test_baseline_learns_and_molting_runs_on_schedule(tmp_path):
     ],
     ids=["mlp", "random", "dormant"],
 )
-def test_resume_after_preemption_matches_uninterrupted_run(tmp_path, monkeypatch, molt_flags):
+def test_resume_after_preemption_matches_uninterrupted_run(tmp_path, monkeypatch, molt_flags, data):
     # The checkpoint at step 10 falls inside the rewarm window of the step-8 molt
     # (steps 8-13), so resuming from it needs the saved rewarm state; the later molts at
     # 16 and 24 need the saved probe stream (dormant) and the rebuilt masks (random).
     flags = (*molt_flags, "--molt.rewarm_steps", "6", "--train.ckpt_every", "10")
+    if data == "shards_in_memory":
+        # A resumed job reloads the shards into memory and must continue identically (D-038).
+        flags = (*flags, *shard_flags(write_shards(tmp_path / "data"), in_memory=True))
     train_mod.main(train_flags(tmp_path, "straight", *flags))
     events = read_jsonl(tmp_path / "straight" / "events.jsonl")
     first_molt = next(e for e in events if e["event"] == "molt")
@@ -113,6 +157,38 @@ def test_resume_after_preemption_matches_uninterrupted_run(tmp_path, monkeypatch
     assert molts == [8, 16, 24]
 
 
+def test_in_memory_reader_trains_exactly_like_the_file_reader(tmp_path):
+    # Several hundred steps with the dormant target, which also draws from the probe stream
+    # at every molt. Every arm must see the same tokens in the same order whichever reader
+    # is used, so the weights must match bit for bit (D-016, D-038).
+    steps = 300
+    data = write_shards(tmp_path / "data")
+    flags = (
+        "--molt.target",
+        "dormant",
+        "--molt.every",
+        "50",
+        "--molt.dormant_tau",
+        "1.0",
+        "--molt.rewarm_steps",
+        "20",
+        "--train.total_tokens",
+        str(SEQ * MICRO * steps),
+        "--train.eval_every",
+        "100",
+    )
+    for run, in_memory in (("files", False), ("memory", True)):
+        train_mod.main(train_flags(tmp_path, run, *flags, *shard_flags(data, in_memory)))
+        saved = json.loads((tmp_path / run / "config.json").read_text())
+        assert saved["data"]["in_memory"] is in_memory
+    a = torch.load(tmp_path / "files" / "final.pt", weights_only=True)["model"]
+    b = torch.load(tmp_path / "memory" / "final.pt", weights_only=True)["model"]
+    for name in a:
+        assert torch.equal(a[name], b[name]), name
+    events = read_jsonl(tmp_path / "memory" / "events.jsonl")
+    assert [e["step"] for e in events if e["event"] == "molt"] == [50, 100, 150, 200]
+
+
 def test_resume_with_different_config_is_refused(tmp_path):
     train_mod.main(train_flags(tmp_path, "run"))
     with pytest.raises(ValueError):
@@ -122,30 +198,8 @@ def test_resume_with_different_config_is_refused(tmp_path):
 def test_transplant_freezes_attention_and_regrows_mlps(tmp_path):
     train_mod.main(train_flags(tmp_path, "core", *MOLT))
     core_path = tmp_path / "core" / "final.pt"
-    common = [
-        "--data_source",
-        "synthetic",
-        "--seq_len",
-        str(SEQ),
-        "--tokens",
-        str(SEQ * MICRO * 20),
-        "--micro_batch",
-        str(MICRO),
-        "--batch_tokens",
-        str(SEQ * MICRO),
-        "--n_evals",
-        "5",
-        "--eval_tokens",
-        "1024",
-        "--warmup_steps",
-        "2",
-        "--runs_dir",
-        str(tmp_path),
-        "--device",
-        "cpu",
-    ]
     summary = transplant.main(
-        ["--core", str(core_path), "--run_name", "tx", "--label", "molt", *common]
+        transplant_flags(tmp_path, "--core", str(core_path), "--run_name", "tx", "--label", "molt")
     )
     assert math.isfinite(summary["final_val_loss"])
 
@@ -161,7 +215,8 @@ def test_transplant_freezes_attention_and_regrows_mlps(tmp_path):
     assert val_rows[0]["step"] == 0 and val_rows[-1]["step"] == 20
 
     rand = transplant.main(
-        [
+        transplant_flags(
+            tmp_path,
             "--core",
             "random",
             "--like",
@@ -170,10 +225,27 @@ def test_transplant_freezes_attention_and_regrows_mlps(tmp_path):
             "tx_rand",
             "--label",
             "random",
-            *common,
-        ]
+        )
     )
     assert rand["core"] == "random"
+
+
+def test_transplant_reads_shards_from_memory_exactly_like_from_files(tmp_path):
+    train_mod.main(train_flags(tmp_path, "core"))
+    data = write_shards(tmp_path / "data")
+    core = ("--core", str(tmp_path / "core" / "final.pt"))
+    shards = ("--data_source", "shards", "--data_path", str(data))
+    for run, flag, in_memory in (
+        ("tx_files", "--no-data_in_memory", False),
+        ("tx_memory", "--data_in_memory", True),
+    ):
+        transplant.main(transplant_flags(tmp_path, *core, *shards, "--run_name", run, flag))
+        saved = json.loads((tmp_path / run / "config.json").read_text())
+        assert saved["data_in_memory"] is in_memory
+    a = torch.load(tmp_path / "tx_files" / "final.pt", weights_only=True)["model"]
+    b = torch.load(tmp_path / "tx_memory" / "final.pt", weights_only=True)["model"]
+    for name in a:
+        assert torch.equal(a[name], b[name]), name
 
 
 def test_probes_produce_all_scores(tmp_path):

@@ -48,6 +48,9 @@ from molting.runtime import (
 )
 
 LOSS_EMA_BETA = 0.95
+# Seed offset of the dormant control's probe stream: its own stream, so drawing probe
+# batches never shifts the training data order (D-016).
+PROBE_STREAM_SEED_OFFSET = 99_991
 
 
 @torch.no_grad()
@@ -116,7 +119,7 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
     optimizer = build_optimizer(model, t, device.type)
     molter = Molter(model, optimizer, cfg.molt, total_steps, t.seed)
     train_stream = build_stream(d, "train", seed=t.seed)
-    probe_stream = build_stream(d, "train", seed=t.seed + 99_991)
+    probe_stream = build_stream(d, "train", seed=t.seed + PROBE_STREAM_SEED_OFFSET)
     n_eval_batches = max(1, t.eval_tokens // (t.micro_batch * d.seq_len))
     val_batches = fixed_batches(d, "val", n_eval_batches, t.micro_batch, seed=0)
 

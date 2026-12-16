@@ -82,6 +82,9 @@ class DataConfig:
     path: str = "data/fineweb-edu"  # directory holding {train,val}_*.bin and meta.json
     seq_len: int = 1024
     synthetic_vocab: int = 512  # only for source="synthetic"
+    # Read every shard into RAM once instead of mapping the files. Random reads from a
+    # network filesystem (Sol's scratch) are slow; the batches are identical (D-038).
+    in_memory: bool = False
 
 
 @dataclass

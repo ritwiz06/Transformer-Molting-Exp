@@ -57,6 +57,7 @@ class TransplantConfig:
     train: str = "mlp+embed+head"  # kinds trained, "+"-joined, or "all"
     data_source: str = "shards"
     data_path: str = "data/fineweb2-vie"
+    data_in_memory: bool = False  # read the shards into RAM once (D-038)
     seq_len: int = 1024
     tokens: int = 200_000_000
     micro_batch: int = 16
@@ -165,6 +166,7 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
         path=tc.data_path,
         seq_len=tc.seq_len,
         synthetic_vocab=min(512, model.cfg.vocab_size),
+        in_memory=tc.data_in_memory,
     )
     if tc.batch_tokens % (tc.micro_batch * tc.seq_len) != 0:
         raise ValueError("batch_tokens must be a multiple of micro_batch * seq_len")
