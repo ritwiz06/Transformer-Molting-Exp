@@ -72,6 +72,14 @@ Launch: `experiments/killtest.sh <seed>` then `experiments/killtest_followups.sh
 **No-go if** transplant curves overlap within seed spread for molt_mlp and
 molt_mlp_shrink, or the validation-loss cost exceeds ~8% with no portability gain.
 
+**Also read in every seed (D-045), with no setting changed:** each layer's mean MLP
+activation in every arm's final model, because layer 0's MLP was nearly silent in
+`molt_mlp_s0` (if `ctrl_random` and `ctrl_attn` show it too, the cause is resetting in
+general; if only the two MLP-molting arms do, it is resetting MLPs); and the induction
+probe for the molting arms (a silent layer 0 with working induction fits attention
+routing around it; weak induction fits damage, C8). An effect that holds in both seeds
+earns a figure.
+
 ### Rung 2: probes and analysis
 
 Probe table and Figure 2 (ICL score against validation loss, per arm). Molt dynamics:

@@ -625,3 +625,33 @@ considered), **Why**.
   story that C3 tests assumes dormant units build up, and here they do not).
 - **Why:** Ritik's decision. One seed so far (C9); the same measurement on seed 1's cores
   will check it.
+
+### D-045 · 2026-12-16 · Layer 0's MLP is nearly silent in the molted model: an observation
+- **Context:** the activity measurement behind D-044 (job 4355373, 524,288 held-out
+  FineWeb-Edu tokens) found that in `molt_mlp_s0`'s final model layer 0's MLP is nearly
+  silent: its average activation is 0.0030, against 0.1636 in `standard_s0`, and 1,413 of
+  its 3,072 units score at most 0.1 of the layer's average. Layer 1 has 104 such units
+  and layer 2 has 3; layers 3 to 11 have none, and their averages (0.118 to 0.183) are
+  close to the standard model's (0.109 to 0.190). This is separate from the threshold
+  question of D-044. The same measurement on all six seed 0 cores (job 4357913) found a
+  quiet layer 0 only in the two MLP-molting arms: its average activation is 0.000218 in
+  `molt_mlp_shrink_s0` and 0.164 to 0.191 in the other four arms. In both MLP-molting
+  arms every layer 0 unit is quieter than the quietest layer 0 unit of `standard_s0`.
+  ReDo's score, which divides by the layer's own average, flags none of the shrink arm's
+  layer 0 units, because the whole layer is quiet.
+- **Decision:** record it as an observation from one seed, with no interpretation (C9).
+  Two readings point opposite ways: attention learned to route around a layer whose MLP
+  kept being reset (adaptation), or layer 0 never recovered from the molts (damage, which
+  would show as a cost). It gives direct evidence motivating C8 (2611.35333: layer 0's MLP
+  supplies a constant the induction circuit needs) and the planned Rung 3 ablation
+  `--molt.skip_layers 0`. The Rung 1 analysis gains two readings, with no science setting
+  changed: each layer's mean MLP activation in every arm's final model, for every seed
+  (if `ctrl_random` and `ctrl_attn` show the same layer 0 effect, it comes from resetting
+  in general; if only `molt_mlp` and `molt_mlp_shrink` do, from resetting MLPs); and the
+  induction probe for the molting arms (a silent layer 0 with working induction fits the
+  routing reading; weak induction fits the damage reading). Both carry into the seed 1
+  comparison.
+- **Alternatives:** fold it into D-044 (rejected: D-044 is about the dormant threshold;
+  this is a structural difference between arms).
+- **Why:** Ritik's decision: capture it while it is fresh, and look for it in the right
+  places before seed 1.
