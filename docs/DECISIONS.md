@@ -479,3 +479,65 @@ considered), **Why**.
   CPUs, 4 GPUs and 320 GB. The six cores of one seed run two at a time.
 - **Alternatives:** the research-group default account (Ritik declined it).
 - **Why:** Ritik's decision about which allocation pays for this project.
+- **Status:** Consequences superseded by D-039 (the class job limits); the rest stands.
+
+### D-038 · 2026-12-15 · Training reads its shards from memory on Sol
+- **Context:** the first d12 throughput test on Sol (session 04) ran at 35,860 to 38,238
+  tokens/s, about 37,000. Each step took 7.3 s, and one step's 256 random reads from the
+  shard files on scratch, a network filesystem, took 6.8 to 8.1 s on the job's node; the
+  same reads from memory took 0.0016 s. The process waited on file reads in 9 of 10
+  samples and the GPU was idle most of the time. With made-up tokens (no file reads) the
+  same model and batch ran at 176,474 to 179,888 tokens/s. At 37,000 tokens/s one
+  2.5B-token core takes about 19 hours, far off the 5 to 8 A100-hour estimate and over
+  the 12-hour job limit.
+- **Decision:** a new setting, `data.in_memory` (`data_in_memory` for transplants),
+  reads every shard into memory once at the start of a job; the training stream and the
+  dormant control's probe stream share that one read-only copy. It is off by default, so
+  the Mac and the tests keep the file reader, and `slurm/pretrain.sbatch` and
+  `slurm/transplant.sbatch` turn it on. Every `config.json` records the value, so each
+  run shows which reader it used. The file reader is unchanged.
+- **Same batches:** the tokens and their random order do not change, so the arms still
+  differ only in the molt target (D-016). Tests check that the two readers give identical
+  batches over 600 draws of the training stream with probe-stream draws between them,
+  that 300 training steps with the dormant control and a transplant end with bit-identical
+  weights, and that a resumed in-memory run equals an uninterrupted one. On Sol's real
+  FineWeb-Edu shards the two readers gave identical batches for the first 40 steps (640
+  micro-batches), 64 probe batches and all 256 validation batches. Training losses on the
+  GPU matched to every printed digit up to step 20 and differed in the fourth decimal from
+  step 30; a repeat of the in-memory run, with the same reader, differed from the first by
+  the same amount, so the cause is the GPU summing in a different order from run to run,
+  not the data. No GPU run here is bit-exact from one run to the next.
+- **Measured:** with shards in memory, a median of 182,560 tokens/s (1.436 s per step)
+  on an A100-SXM4-80GB, GPU memory 17.4 GB of 80. The 700-step test with one molt took
+  19 min 52 s. A full 9,536-step core, with its 40 evaluations, 15 post-molt evaluations,
+  10 checkpoints and about 2 minutes of start-up, takes about 4.0 A100-hours, so it fits
+  in one 12-hour job.
+- **Limit:** this works because the 9.95B tokens (train and validation, 19.9 GB) fit in a
+  64 GiB job (`--mem=64G`). The test job's peak memory was 26.6 GB, so everything except
+  the shards took about 6.7 GB. At that overhead the shards stop fitting at about 31B
+  tokens (62 GB); keep the pool under about 28B tokens to leave 4 GiB spare. The overhead
+  grows with model size, because checkpoints pass through host memory, so a d24 run
+  reaches the limit sooner. Past it: ask for more memory (the class QOS allows up to 320 GB
+  per job), or use the file reader with the shards copied to the node's own disk.
+- **Alternatives:** copy the shards to the node's own disk at job start (no Python
+  change, but the data path would change from job to job, which a resume refuses, and two
+  jobs on one node would share the copy); read ahead in a background thread (does not
+  help: reading took about 7 s per step and computing 1.4 s).
+- **Why:** the GPU was waiting on the network filesystem about 80% of the time; reading
+  from memory removes the wait without changing a single batch.
+
+### D-039 · 2026-12-15 · Correction to D-037's consequences: the class limit that binds is GPU-minutes
+- **Context:** D-037 says the class QOS allows each user 2 running jobs, counted together
+  with Ritik's other class jobs, so the six cores of one seed would run two at a time. On
+  2026-12-15 five of Ritik's class jobs ran at once across two class accounts, so that
+  limit is not applied. Sol's limit table for the class QOS also lists, per user, at most
+  960 GPU-minutes across running jobs, where each job counts its GPUs times its time
+  limit.
+- **Decision:** supersedes D-037's consequences only. How many cores run together is set
+  by their time limits: a single-GPU job with a 12-hour limit counts 720 GPU-minutes, so
+  only one fits under 960, and Ritik's other class GPU jobs count against the same 960.
+  The limit of 10 queued jobs per user and the per-job limits (1 day, 32 CPUs, 4 GPUs,
+  320 GB) stand, as does D-037's choice of account.
+- **Alternatives:** edit D-037's text (rejected: this log is append-only).
+- **Why:** seed 0 has to be planned against the limit Sol applies, not the one it lists
+  but does not apply.

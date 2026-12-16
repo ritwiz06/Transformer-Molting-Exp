@@ -120,8 +120,13 @@ found that training on Sol reads its data too slowly.
 - Molt jobs now run on a class account, not the research group's (D-037).
 - The first speed test ran at about 37,000 tokens per second, which would make each core
   take about 19 hours. The GPU was idle most of the time, waiting for data from the
-  network disk. With made-up data the same GPU ran at about 179,000 tokens per second,
-  about 4 hours per core. Fixing how data is read waits for Ritik's decision.
+  network disk. With made-up data the same GPU ran at about 179,000 tokens per second.
+- The fix reads all the data into memory once at the start of a job (D-038). Tests, and
+  a check on the real data, show the same tokens in the same order either way. On real
+  data it now runs at about 182,500 tokens per second: about 4 hours per core.
+- Two runs with identical data and seed still drift apart in the fourth decimal of the
+  loss on the GPU, because the GPU adds numbers in a slightly different order each run.
+- The class account's real limit is 960 GPU-minutes of running jobs at once (D-039).
 
 ## 3. Every decision so far
 
@@ -365,6 +370,21 @@ default account. Why: Ritik's decision about which allocation pays for this proj
 Gave up: the class limits are tighter (2 running and 10 queued jobs at a time, 1 day per
 job). Change it if: Ritik moves the project to another allocation.
 
+**D-038 · Read the data into memory on Sol.** Chose: at the start of a Sol job, every
+data file is read into memory once, and both data streams share that copy; a setting
+records which way each run read its data. Why: reading small random pieces from Sol's
+network disk left the GPU idle about 80% of the time (about 37,000 against 182,500
+tokens per second). The tokens and their order do not change, which tests and a
+real-data check prove. Gave up: about 20 GB of memory per job; it stops fitting in a
+64 GB job at about 31B tokens of data. Change it if: the data pool grows past that, or a
+job's memory is cut.
+
+**D-039 · Correction to D-037's limits.** Chose: plan against the limit Sol applies to
+class jobs, 960 GPU-minutes of running jobs per user (each job counts its GPUs times its
+time limit), not the 2-running-jobs limit it lists but does not apply. Why: a 12-hour
+core counts 720, so only one would run at a time. Gave up: nothing; it corrects a
+record. Change it if: Sol changes its limits.
+
 ## 4. How the pieces fit
 
 The path from raw text to figures, with the file that does each part:
@@ -443,12 +463,14 @@ Open questions:
 - Procedural Pretraining (arXiv 2601.21725) reportedly found that on natural language,
   transferring MLPs worked better than transferring attention. This is known only from a
   search summary; to confirm before citing. Our transplant test measures it directly.
-- Whether resuming on Sol's GPUs is as exact as on the CPU: to confirm on Sol.
+- Resuming on Sol's GPUs: not tested, and not needed while a core fits in one job. It
+  cannot be bit-exact anyway, since no GPU run is (D-038).
 - Sol's partition settings fit the account (checked in session 04); the account is set
   at submission (D-037).
-- Real throughput on Sol: about 179,000 tokens per second when the GPU is not waiting
-  for data (about 4 A100-hours per core); about 37,000 when reading straight from the
-  network disk. The real-data number after the reading fix: to measure.
+- Real throughput on Sol: 182,560 tokens per second on real data read from memory,
+  about 4.0 A100-hours per core (D-038). Transplant speed: to measure.
+- Whether to force bit-exact GPU arithmetic, so arms differ by nothing but the molt
+  target: Ritik's decision; it costs speed by an amount not yet measured.
 
 ## 6. Questions an advisor or reviewer may ask
 
@@ -473,8 +495,8 @@ Open questions:
   reusable test; it is evidence that attention and MLPs cannot be separated this way.
 - **Why not one seed?** At this effect size one seed proves nothing; two seeds must agree
   before any claim.
-- **How much compute?** About 70 to 120 A100-hours for Rung 1 with two seeds (an estimate;
-  to be updated from the first Sol job's measured throughput).
+- **How much compute?** About 60 A100-hours for Rung 1 with two seeds: about 4.0 per
+  core, measured on Sol (D-038), plus transplants, which are not measured yet.
 - **Why your own model code?** Fast public trainers change what attention and MLP mean;
   molting needs clean, labelled parts (D-003).
 
@@ -488,6 +510,8 @@ Terms not already in `01_IDEA_EXPLAINED.md` §8:
 - **Arm (control):** a training run that differs from the main arm in exactly one way.
 - **Batch job:** work handed to Slurm with `sbatch`; it runs on a compute node later and
   does not depend on the terminal or session that submitted it.
+- **Bit-exact (deterministic):** a run that gives exactly the same numbers every time.
+  On the CPU ours are; on a GPU, sums can come out in a slightly different order.
 - **bf16:** a 16-bit number format that halves memory and speeds up GPUs; used on CUDA only.
 - **Checkpoint:** a saved copy of the full training state, used to resume after a stop.
 - **Core:** a trained model's attention and norms, the part a transplant keeps.
@@ -499,6 +523,8 @@ Terms not already in `01_IDEA_EXPLAINED.md` §8:
 - **Freeze:** stop a part of the model from being updated during training.
 - **Gradient accumulation:** adding up gradients over several small batches before one
   update, to reach a large batch on limited memory.
+- **GPU-minutes:** GPUs times minutes; Sol caps the total a user's running class jobs
+  may hold, counting each job's time limit.
 - **Grow-out:** the final 20% of a molting run, with no molts, so the MLPs fully regrow.
 - **JSONL:** a text file with one JSON record per line; a crash loses at most one line.
 - **Kill test (Rung 1):** the main experiment that decides go or no-go.

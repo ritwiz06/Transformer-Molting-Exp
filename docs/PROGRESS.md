@@ -20,7 +20,7 @@ Update at the end of every session. Link the session log that completed each ite
 ## M2 · Sol setup
 - [x] `slurm/setup_env.sh` succeeds; `requirements-lock-sol.txt` committed (session 04: `c88401a`)
 - [x] FineWeb-Edu (10B) and FineWeb-2 Vietnamese (300M) tokenized on scratch (session 04: 9.93B and 303M train tokens)
-- [ ] One short d12 test job: measured tokens/s, memory; compute table updated
+- [x] One short d12 test job: measured tokens/s, memory; compute table updated (session 04: 182,560 tok/s, about 4.0 A100-hours per core, D-038)
 
 ## M3 · Rung 1: kill test
 - [ ] Seed 0: six cores
