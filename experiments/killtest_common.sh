@@ -18,7 +18,7 @@ ARM_FLAGS=(
     "--molt.target mlp --molt.every 500 --molt.shrink 0.3"
     "--molt.target attn --molt.every 500"
     "--molt.target random --molt.every 500"
-    "--molt.target dormant --molt.every 500"
+    "--molt.target dormant --molt.every 500 --molt.dormant_share 0.01"
 )
 
 DOMAINS=(fineweb2-vie fineweb-edu)   # new domain, same domain (control C1)

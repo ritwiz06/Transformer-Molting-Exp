@@ -1,14 +1,18 @@
 import json
+import subprocess
+from pathlib import Path
 
 import pytest
 import torch
 
 import molting.train as train_mod
-from molting.config import MoltConfig
+from molting.config import MoltConfig, build_run_parser, resolve_run_config
 from molting.molt import Molter, growout_start, molt_steps
 from molting.runlog import read_jsonl
 from tests.helpers import model_opt_molter, random_tokens, snapshot
 from tests.test_end_to_end import MOLT, train_flags
+
+REPO = Path(__file__).resolve().parents[1]
 
 
 def moments_zero(opt, p, mask=None) -> bool:
@@ -163,6 +167,63 @@ def test_dormant_control_requires_a_batch():
     _, _, molter = model_opt_molter("dormant")
     with pytest.raises(ValueError):
         molter.molt(step=10)
+
+
+def _unit_activity(model, batch: torch.Tensor) -> list[torch.Tensor]:
+    """Each layer's mean |activation| per MLP unit on ``batch``, in eval mode."""
+    for block in model.blocks:
+        block.mlp.track_activations = True
+    model.eval()
+    with torch.no_grad():
+        model(batch)
+    model.train()
+    acts = []
+    for block in model.blocks:
+        block.mlp.track_activations = False
+        acts.append(block.mlp.last_act_absmean)
+        block.mlp.last_act_absmean = None
+    return acts
+
+
+def _reset_units(model, layer: int) -> torch.Tensor:
+    """Units whose outgoing weights are all zero: the ones a dormant molt reset."""
+    return (model.blocks[layer].mlp.proj.weight == 0).all(dim=0)
+
+
+def test_dormant_share_resets_the_least_active_units_of_every_layer():
+    model, _, molter = model_opt_molter("dormant", dormant_share=0.02)  # 5 of 256 units
+    batch = random_tokens(4, 16)
+    with torch.no_grad():
+        model.blocks[0].mlp.fc.weight[:5].zero_()  # exactly silent, so the least active
+    acts = _unit_activity(model, batch)
+    event = molter.molt(step=10, batch=batch)
+    assert event.n_dormant_units == 5 * len(model.blocks)
+    assert _reset_units(model, 0)[:5].all()
+    for i, act in enumerate(acts):
+        reset = _reset_units(model, i)
+        assert int(reset.sum()) == 5
+        assert act[reset].max() <= act[~reset].min()
+
+
+def test_dormant_share_breaks_ties_by_unit_index():
+    model, _, molter = model_opt_molter("dormant", dormant_share=0.02)
+    with torch.no_grad():
+        model.blocks[0].mlp.fc.weight[:8].zero_()  # eight equally silent units, five reset
+    molter.molt(step=10, batch=random_tokens(4, 16))
+    assert _reset_units(model, 0).nonzero().flatten().tolist() == [0, 1, 2, 3, 4]
+
+
+def test_killtest_dormant_arm_resets_a_fixed_share_of_units():
+    """The Rung 1 dormant control resets each layer's least-active 1% of MLP units (D-046)."""
+    script = (
+        "source experiments/killtest_common.sh; "
+        'for i in "${!ARM_NAMES[@]}"; do [[ "${ARM_NAMES[$i]}" == ctrl_dormant ]] '
+        '&& echo "${PRETRAIN_COMMON[*]} ${ARM_FLAGS[$i]}"; done'
+    )
+    out = subprocess.run(["bash", "-c", script], cwd=REPO, capture_output=True, text=True)
+    cfg = resolve_run_config(build_run_parser("test").parse_args(out.stdout.split()))
+    assert cfg.molt.target == "dormant"
+    assert cfg.molt.dormant_share == pytest.approx(0.01)
 
 
 @pytest.mark.parametrize("target", ["mlp", "random"])

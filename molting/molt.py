@@ -15,8 +15,9 @@ the controls differ only in *which* entries are shed (docs/DECISIONS.md, D-016):
   control ("attn"). Whole tensors are shed.
 * "random": a fixed random mask over block matrices, sized like the MLP share. Controls
   for "is it *which* parameters are shed, or only *how many*?" (Knowledge Evolution).
-* "dormant": ReDo-style reset of low-activity MLP units only. Controls for "is molting
-  just plasticity maintenance?"
+* "dormant": reset of low-activity MLP units only, by ReDo's threshold or as a fixed
+  share of each layer's least-active units. Controls for "is molting just plasticity
+  maintenance?"
 
 How the rewarm works: AdamW's update is linear in the learning rate, so scaling one
 entry's LR by f is the same as keeping f of that entry's update. The trainer calls
@@ -265,8 +266,13 @@ class Molter:
         batch: torch.Tensor,
         autocast: contextlib.AbstractContextManager | None,
     ) -> tuple[dict[str, torch.Tensor], int]:
-        """ReDo (Sokar et al., 2023): a unit is dormant if its mean |activation| on
-        ``batch`` is at most ``dormant_tau`` times its layer's average."""
+        """Choose the MLP units to reset from their mean |activation| on ``batch``.
+
+        By default ReDo's rule (Sokar et al., 2023): a unit is dormant if its activation is
+        at most ``dormant_tau`` times its layer's average. With ``dormant_share`` > 0, the
+        ``dormant_share`` least-active units of each layer instead, whatever their
+        activation, as in continual backprop (Dohare et al., 2024), because at d12 ReDo's
+        threshold finds almost no units (D-044, D-046)."""
         blocks = self.model.blocks
         was_training = self.model.training
         for i in layers:
@@ -287,7 +293,13 @@ class Molter:
             act, mlp.last_act_absmean = mlp.last_act_absmean, None
             if act is None:
                 continue
-            dormant = act / (act.mean() + 1e-12) <= self.cfg.dormant_tau  # (hidden,)
+            if self.cfg.dormant_share > 0.0:
+                n_least = max(1, round(self.cfg.dormant_share * act.numel()))
+                # A stable sort breaks ties by unit index, so the choice is deterministic.
+                least = torch.sort(act, stable=True).indices[:n_least]
+                dormant = torch.zeros_like(act, dtype=torch.bool).index_fill_(0, least, True)
+            else:
+                dormant = act / (act.mean() + 1e-12) <= self.cfg.dormant_tau  # (hidden,)
             if not dormant.any():
                 continue
             n_dormant += int(dormant.sum().item())

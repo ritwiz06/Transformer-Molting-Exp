@@ -655,3 +655,31 @@ considered), **Why**.
   this is a structural difference between arms).
 - **Why:** Ritik's decision: capture it while it is fresh, and look for it in the right
   places before seed 1.
+
+### D-046 · 2026-12-17 · The dormant control resets a fixed 1% of each layer's MLP units
+- **Context:** with ReDo's rule `ctrl_dormant_s0` reset 4 units in 15 molts (D-044), so it
+  stayed almost the standard arm and could not test C3. The activity measurement shows no
+  natural cut point for a threshold in `standard_s0`'s final model: 0.008% of MLP units
+  score at most 0.1 of their layer's average, 0.57% at most 0.5, 5.2% at most 0.7 and
+  15.2% at most 0.8 (job 4355373).
+- **Decision:** from seed 1 on, `ctrl_dormant` resets, at each of its 15 molts, the 1%
+  least-active MLP units of every layer, whatever their activity, in the style of
+  continual backprop (Dohare et al., 2024): round(0.01 × 3,072) = 31 units per layer, 372
+  of 36,864 per molt. The rest is as in seed 0: a unit's activity is its mean absolute
+  activation on one micro-batch of the probe stream in eval mode; a reset unit's incoming
+  weights are re-drawn and its outgoing weights set to zero, its AdamW moments are zeroed
+  and its learning rate is rewarmed over 200 steps. Ties go to the lower unit index, so
+  the choice is deterministic. A new setting, `molt.dormant_share`, does this; its
+  default 0 keeps ReDo's rule, so seed 0's stored configs keep their meaning. The arm's
+  flags gain `--molt.dormant_share 0.01`. Tests: `tests/test_molt.py` (which units are
+  reset, ties, the arm's flags) and `tests/test_optim_and_config.py` (the allowed range).
+  D-044 stands as the finding that ReDo's rule does not fire here.
+- **Consequences:** `ctrl_dormant` now has one seed under each rule, so whether the share
+  rule matches `molt_mlp` (C3) rests on seed 1 alone unless the arm is also run with the
+  new rule for seed 0 (one core, about 4 A100-hours, plus two transplants and the probes;
+  not decided). The other five arms run the same code paths as in seed 0. Continual
+  backprop ranks units by a utility that also weighs their outgoing weights and spares
+  recently reset units; this control ranks by activity alone, as ReDo does.
+- **Alternatives:** a ReDo threshold above 0.1 (rejected: the measurement shows no
+  natural cut point to choose it by).
+- **Why:** Ritik's decision, from the activity measurement.

@@ -60,7 +60,9 @@ experiments/       multi-job launchers
    - kinds (`mlp`, `attn`, ...): whole tensors of that kind in those layers
    - `random`: fixed random masks (drawn once per run) over attention and MLP matrices
    - `dormant`: rows of `mlp.fc` and columns of `mlp.proj` for units whose mean |activation|
-     on a probe batch is at most `dormant_tau` × the layer mean
+     on a probe batch is at most `dormant_tau` × the layer mean; or, with `dormant_share`
+     > 0, for that share of each layer's least-active units, ties going to the lower
+     unit index (D-046)
 3. For each entry: new value = fresh init (or shrink-and-perturb mix). Dormant
    `mlp.proj` columns are set to zero instead, as in ReDo.
 4. AdamW moments of the reset entries are zeroed (`_zero_moments`).

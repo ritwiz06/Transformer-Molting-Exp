@@ -100,6 +100,16 @@ def test_config_roundtrip():
             "--molt.shrink",
             "1.5",
         ),
+        (
+            "--preset",
+            "tiny",
+            "--data.seq_len",
+            "64",
+            "--train.batch_tokens",
+            "1024",
+            "--molt.dormant_share",
+            "1.0",
+        ),  # would reset every unit
     ],
 )
 def test_invalid_configs_are_rejected(flags):

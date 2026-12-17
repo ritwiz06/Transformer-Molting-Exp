@@ -53,7 +53,11 @@ which is also the grow-out phase.
 | molt_mlp_shrink | `... --molt.shrink 0.3` | 15 |
 | ctrl_attn | `--molt.target attn --molt.every 500` | 15 |
 | ctrl_random | `--molt.target random --molt.every 500` | 15 |
-| ctrl_dormant | `--molt.target dormant --molt.every 500` | 15 |
+| ctrl_dormant | `--molt.target dormant --molt.every 500 --molt.dormant_share 0.01` | 15 |
+
+`ctrl_dormant` resets the least-active 1% of each layer's MLP units at every molt (D-046).
+Seed 0 ran it with ReDo's threshold instead (no `dormant_share`), which reset 4 units in
+15 molts (D-044).
 
 For each core: transplant to Vietnamese (new domain) and to FineWeb-Edu (same domain),
 200M tokens each, attention and norms frozen, MLPs re-initialized, MLPs plus embeddings

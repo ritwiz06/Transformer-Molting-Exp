@@ -43,8 +43,10 @@ class MoltConfig:
                    or "mlp+norm". "attn" is the control that should not help.
         "random"   Knowledge-Evolution-style control: a fixed random mask over block
                    matrices covering ``random_frac`` of their entries is re-drawn.
-        "dormant"  ReDo-style plasticity control: only MLP hidden units whose mean
-                   activation is below ``dormant_tau`` times the layer mean are re-drawn.
+        "dormant"  plasticity control on MLP hidden units only. By default ReDo's rule:
+                   units whose mean activation is at most ``dormant_tau`` times the layer
+                   mean are re-drawn. With ``dormant_share`` > 0, that share of each
+                   layer's least-active units is re-drawn at every molt instead.
     """
 
     target: str = "none"
@@ -57,7 +59,10 @@ class MoltConfig:
     reset_optimizer_state: bool = True
     rewarm_steps: int = 200  # LR ramp for molted parameters after each molt
     random_frac: float = 2.0 / 3.0  # share of block entries re-drawn for target="random"
-    dormant_tau: float = 0.1  # threshold for target="dormant"
+    dormant_tau: float = 0.1  # ReDo threshold for target="dormant"
+    # > 0: target="dormant" resets this share of each layer's least-active units instead,
+    # because ReDo's threshold finds almost no units at d12 (D-044, D-046).
+    dormant_share: float = 0.0
 
     def kinds(self) -> tuple[str, ...]:
         """Component kinds named by ``target`` (empty for none/random/dormant)."""
@@ -231,6 +236,8 @@ def validate(cfg: RunConfig) -> None:
         raise ValueError("train.batch_tokens must be a multiple of micro_batch * seq_len")
     if not 0.0 <= mo.shrink <= 1.0:
         raise ValueError("molt.shrink must be in [0, 1]")
+    if not 0.0 <= mo.dormant_share < 1.0:
+        raise ValueError("molt.dormant_share must be in [0, 1)")
     if not 0.0 <= mo.growout_frac < 1.0:
         raise ValueError("molt.growout_frac must be in [0, 1)")
     if mo.layers != "all" and not mo.layers.startswith("roundrobin:"):
