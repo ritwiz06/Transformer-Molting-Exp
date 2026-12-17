@@ -158,6 +158,18 @@ queued.
   pattern (C1): the core may just be good at working with fresh MLPs, wherever it is
   used. On seed 0 the go criteria are not met; seed 1 decides.
 
+**Session 06 (2026-12-17).** Changed the dormant control and pre-registered seed 1.
+- The dormant control now resets the quietest 1% of each layer's MLP units at every
+  molt (31 of 3,072), instead of only units under ReDo's line, which found almost none
+  (D-046). Seed 0's other five arms are unchanged.
+- Before any seed 1 data existed, wrote down how seed 1 will be read
+  (`docs/RUNG1_SEED1_PREREGISTRATION.md`): seed 0 against each go criterion, the exact
+  measures, and what seed 1 would have to show to change the reading. Seed 1 cannot
+  make Rung 1 a go, because the go rule needs both seeds to agree and seed 0 missed
+  three of the four criteria; it can confirm the "practised newborn" reading or leave
+  Rung 1 unresolved.
+- Submitted seed 1's six cores together on one commit (`795e506`).
+
 ## 3. Every decision so far
 
 **Status: every "Change it if" line in this section is proposed, to confirm with Ritik.**
@@ -462,6 +474,15 @@ first layer's MLP may be part of the copying circuit) and the planned "never mol
 0" ablation. The plan now reads each layer's activity and the induction probe in every
 seed. Change it if: seed 1 does not show it.
 
+**D-046 · The dormant control resets a fixed 1% of units.** Chose: from seed 1 on, at
+every molt the dormant control resets the 1% least-active MLP units of each layer,
+however active they are, in the style of continual backprop. Why: ReDo's line reset 4
+units in 15 molts, so the control did almost nothing, and the activity measurement
+shows no natural place to draw a higher line (0.008% of units under 0.1, 0.57% under
+0.5). Gave up: two seeds under one rule; seed 0 ran ReDo's rule, so the new rule has
+one seed unless that arm is rerun for seed 0. Change it if: Ritik wants the control
+compared on equal terms in both seeds.
+
 ## 4. How the pieces fit
 
 The path from raw text to figures, with the file that does each part:
@@ -549,7 +570,11 @@ Open questions:
 - Bit-exact GPU arithmetic: decided against (D-040); the noise is far below the seed
   spread.
 - The dormant control found almost no quiet units at ReDo's threshold in seed 0, so C3
-  is not yet tested. How to change it is Ritik's decision (session 05).
+  is not yet tested. From seed 1 it resets a fixed 1% per layer (D-046); whether to
+  rerun it for seed 0 under that rule is open.
+- The plan does not say how the probe scores combine into "the probe suite", what
+  counts as a control matching `molt_mlp`, or what happens if the two seeds disagree.
+  The seed 1 pre-registration fixes the first two and leaves the third to Ritik.
 
 ## 6. Questions an advisor or reviewer may ask
 
@@ -594,6 +619,8 @@ Terms not already in `01_IDEA_EXPLAINED.md` §8:
 - **bf16:** a 16-bit number format that halves memory and speeds up GPUs; used on CUDA only.
 - **Checkpoint:** a saved copy of the full training state, used to resume after a stop.
 - **Core:** a trained model's attention and norms, the part a transplant keeps.
+- **Continual backprop:** a published method that keeps a network able to learn by
+  regularly replacing a small share of its least useful units with fresh ones.
 - **CUDA / MPS:** the GPU interfaces for NVIDIA cards (Sol) and Apple silicon (the Mac).
 - **Dirty flag (`git_dirty`):** true when the code had uncommitted changes as a run started.
 - **Dormant unit:** an MLP unit whose activity is near zero, so it no longer contributes.
@@ -618,12 +645,14 @@ Terms not already in `01_IDEA_EXPLAINED.md` §8:
 - **Non-embedding parameters:** all weights except the input and output embeddings; the
   usual way to state model size.
 - **Pre-push hook:** a script git runs before every push; it can stop the push.
+- **Pre-registration:** writing down, before the data exists, how a result will be
+  measured and what would count as a success, so the measure cannot be chosen after.
 - **Preemption:** the cluster stopping a job early; the job then resumes from a checkpoint.
 - **QK norm:** rescaling attention's queries and keys so its scores cannot blow up.
 - **Recovery (after a molt):** the steps until the smoothed training loss is back to
   its value just before the molt.
 - **ReDo:** a published method that resets MLP units whose activity is under a set
-  share (0.1) of their layer's average; our dormant control uses its rule.
+  share (0.1) of their layer's average; our dormant control used its rule in seed 0.
 - **Rewarm:** after a molt, the reset weights take a growing share of their normal update
   over 200 steps.
 - **RMSNorm:** a layer that rescales each vector to a standard size, with a learned scale.
