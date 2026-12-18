@@ -57,7 +57,8 @@ which is also the grow-out phase.
 
 `ctrl_dormant` resets the least-active 1% of each layer's MLP units at every molt (D-046).
 Seed 0 ran it with ReDo's threshold instead (no `dormant_share`), which reset 4 units in
-15 molts (D-044).
+15 molts (D-044). A second seed 0 core under the share rule, `ctrl_dormant_share_s0`,
+gives the rule two seeds (D-047).
 
 For each core: transplant to Vietnamese (new domain) and to FineWeb-Edu (same domain),
 200M tokens each, attention and norms frozen, MLPs re-initialized, MLPs plus embeddings

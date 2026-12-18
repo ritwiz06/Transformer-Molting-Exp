@@ -99,7 +99,7 @@ is a separate training run that differs from the main arm in one way.
 | `standard` | no molts | (the baseline everything is compared to) |
 | `ctrl_attn` | molt attention instead of MLPs | the benefit is from resetting *anything*, not MLPs specifically |
 | `ctrl_random` | molt a random 2/3 of block weights (same amount as the MLPs) | it is the *amount* shed, not the attention/MLP split (Knowledge Evolution) |
-| `ctrl_dormant` | reset only "dead" MLP units (ReDo) | molting is only plasticity maintenance, not core formation |
+| `ctrl_dormant` | at every molt, reset only the least-active 1% of each layer's MLP units (as in continual backprop). Seed 0 first used ReDo's rule, which resets only near-silent units and found almost none, so the rule was changed (D-044, D-046) | molting is only plasticity maintenance, not core formation |
 | same-domain transplant | transplant into the *original* domain | the core simply practised working with fresh MLPs, a skill that helps in any transplant |
 | `random_core` | transplant a random, untrained core | sets the floor |
 | `scratch` | train a whole new model on the new domain | sets a reference curve |

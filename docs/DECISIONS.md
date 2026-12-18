@@ -683,3 +683,24 @@ considered), **Why**.
 - **Alternatives:** a ReDo threshold above 0.1 (rejected: the measurement shows no
   natural cut point to choose it by).
 - **Why:** Ritik's decision, from the activity measurement.
+
+### D-047 · 2026-12-18 · Run the dormant control for seed 0 under the fixed-share rule too
+- **Context:** D-046 moved `ctrl_dormant` to the fixed-share rule from seed 1 on, so it
+  was the one arm with only one seed under its own rule: `ctrl_dormant_s0` ran ReDo's
+  rule. D-046 left a seed 0 rerun undecided.
+- **Decision:** run the arm for seed 0 under the share rule as a separate core,
+  `ctrl_dormant_share_s0` (Sol job 4556998), with the arm's flags from
+  `experiments/killtest_common.sh` and `--train.seed 0`, from the same commit as seed
+  1's cores (`795e506`), then its two transplants and its probes. It is submitted with
+  `sbatch` directly, because `killtest.sh` names runs by arm and seed. `ctrl_dormant_s0`
+  and its records stay as they are, as the ReDo-rule run. For the share rule the two
+  seeds are `ctrl_dormant_share_s0` and `ctrl_dormant_s1`; the names differ because
+  seed 1 was queued under the arm's name before this decision. `docs/01_IDEA_EXPLAINED.md`
+  and `docs/02_PRIOR_WORK_AND_NOVELTY.md` now describe the share rule, with ReDo as what
+  seed 0 first used and why it changed. The seed 1 pre-registration gains a dated
+  addendum saying how the two runs are read.
+- **Alternatives:** keep one seed under the share rule (rejected: the arm could not be
+  compared across seeds); rename seed 1's run to match (not done: it would mean
+  cancelling a queued job, and changing the scripts would move seed 1's remaining cores
+  to a different commit from the first three).
+- **Why:** Ritik's decision: every arm gets two seeds under the rule it reports.

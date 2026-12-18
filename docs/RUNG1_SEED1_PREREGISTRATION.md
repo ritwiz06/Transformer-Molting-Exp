@@ -83,3 +83,13 @@ Each measure above for both seeds side by side, with seed spreads; each criterio
 no-go line; per-layer MLP activation and the probe scores for every arm; and the
 same-domain against new-domain comparison for every arm, which decides C1. No
 interpretation until both seeds are in.
+
+## Addendum, 2026-12-18
+
+Written before any seed 1 result was read: three seed 1 cores had finished, none of
+their follow-ups had run, and their numbers had not been looked at. Ritik decided to
+also run the share rule for seed 0, as `ctrl_dormant_share_s0` (D-047). For the share
+rule, criterion 3 and the D-045 readings use `ctrl_dormant_share_s0` and
+`ctrl_dormant_s1` as its two seeds, with the same measures as every other arm, so the
+line above saying the new rule has no seed 0 run no longer holds. `ctrl_dormant_s0`
+(ReDo's rule) is reported on its own.
