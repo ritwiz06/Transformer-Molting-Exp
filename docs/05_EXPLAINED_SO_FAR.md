@@ -170,6 +170,17 @@ queued.
   Rung 1 unresolved.
 - Submitted seed 1's six cores together on one commit (`795e506`).
 
+**Session 07 (2026-12-18).** Half of seed 1 finished; the dormant control got a second
+seed 0 run.
+- Three seed 1 cores finished (`standard_s1`, `molt_mlp_s1`, `molt_mlp_shrink_s1`) and
+  passed the checker; their transplants, probes and the baselines were queued.
+- Ritik chose to rerun the dormant control for seed 0 under the 1% rule, as a new run
+  named `ctrl_dormant_share_s0`, so the rule has two seeds like every other arm (D-047).
+  The old ReDo run keeps its name and records.
+- Docs 01 and 02 now describe the dormant control as the 1% rule, with ReDo as what seed
+  0 first used and why it changed.
+- The class partition was busy all day, so the remaining cores did not start.
+
 ## 3. Every decision so far
 
 **Status: every "Change it if" line in this section is proposed, to confirm with Ritik.**
@@ -483,6 +494,15 @@ shows no natural place to draw a higher line (0.008% of units under 0.1, 0.57% u
 one seed unless that arm is rerun for seed 0. Change it if: Ritik wants the control
 compared on equal terms in both seeds.
 
+**D-047 · Rerun the dormant control for seed 0 under the 1% rule.** Chose: a new run,
+`ctrl_dormant_share_s0`, on the same code as seed 1. Its seeds under the 1% rule are
+`ctrl_dormant_share_s0` and `ctrl_dormant_s1`; the old `ctrl_dormant_s0` stays as the
+record of ReDo's rule and is reported on its own. Why: an arm with one seed cannot be
+compared across seeds, and the go rule needs two. Gave up: one more core (about 4
+A100-hours) plus its two transplants and probe, and the two seeds have different run
+names because seed 1 was queued first. Change it if: the queue makes the extra run hold
+up seed 1.
+
 ## 4. How the pieces fit
 
 The path from raw text to figures, with the file that does each part:
@@ -570,8 +590,8 @@ Open questions:
 - Bit-exact GPU arithmetic: decided against (D-040); the noise is far below the seed
   spread.
 - The dormant control found almost no quiet units at ReDo's threshold in seed 0, so C3
-  is not yet tested. From seed 1 it resets a fixed 1% per layer (D-046); whether to
-  rerun it for seed 0 under that rule is open.
+  is not yet tested. From seed 1 it resets a fixed 1% per layer (D-046), and seed 0 is
+  being rerun under that rule as `ctrl_dormant_share_s0` (D-047).
 - The plan does not say how the probe scores combine into "the probe suite", what
   counts as a control matching `molt_mlp`, or what happens if the two seeds disagree.
   The seed 1 pre-registration fixes the first two and leaves the third to Ritik.
