@@ -139,6 +139,8 @@ considered), **Why**.
   queued.
 - **Why:** if a pretraining job times out and is resubmitted, an `afterok` dependency
   would leave its follow-ups waiting forever on a dead job id.
+- **Status:** Partly superseded by D-048 (follow-ups of a queued core may be submitted
+  with `afterok`); the two-stage scripts stand.
 
 ### D-019 · 2026-12-11 · Named random streams
 - **Context:** the second code review found that, with seed 0, the transplant's MLP
@@ -704,3 +706,31 @@ considered), **Why**.
   cancelling a queued job, and changing the scripts would move seed 1's remaining cores
   to a different commit from the first three).
 - **Why:** Ritik's decision: every arm gets two seeds under the rule it reports.
+
+### D-048 · 2026-12-19 · Let Slurm start the follow-ups of a queued core
+- **Context:** the follow-ups of a core were submitted only after the core finished,
+  by the coding assistant, which watched the queue from the Mac through Ritik's Sol
+  login. On 2026-12-18 that login closed: `ctrl_attn_s1` and `ctrl_random_s1` finished
+  and their follow-ups sat unsubmitted for up to 24 hours. D-018 had ruled out Slurm
+  dependencies because a core that times out and is resubmitted gets a new job id,
+  leaving an `afterok` follow-up waiting on a dead id. That risk was sized for 12-hour
+  jobs near their limit; the d12 cores take about 4 hours inside a 6-hour limit.
+- **Decision:** the follow-ups of `ctrl_dormant_s1` (job 4456825) and
+  `ctrl_dormant_share_s0` (job 4556998) are submitted now with
+  `--dependency=afterok:<core job id>`: two transplants and a probe each, jobs 4682818
+  to 4682823, with the flags `killtest_followups.sh` uses and the label `ctrl_dormant`
+  for both cores, so that plots average the share rule's two seeds (`ctrl_dormant_s0`'s
+  transplants carry the same label and are left out of those plots). Each run is claimed
+  as the script claims it (the transplant's run directory, the core's `.probe_submitted`
+  marker), so a rerun of the script skips them. The watcher keeps running to notice
+  failures, but no longer has to submit anything. The checker still runs on each core
+  when it ends; since the follow-ups no longer wait for it, a failed check means
+  cancelling that core's follow-ups and setting their results aside.
+- **Failure mode:** if a core fails or times out, its follow-ups stay pending with an
+  unmet dependency. If a core is ever resubmitted, its dependent jobs must be cancelled
+  and resubmitted against the new job id.
+- **Alternatives:** keep the watcher as the only path (rejected: it has already cost a
+  day); change `killtest_followups.sh` to submit with dependencies (not done: the code on
+  Sol stays at `795e506` until seed 1 has run, and two cores are left).
+- **Why:** Ritik's decision: Slurm does the waiting, so a closed login no longer stalls
+  the pipeline.

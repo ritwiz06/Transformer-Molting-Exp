@@ -181,6 +181,17 @@ seed 0 run.
   0 first used and why it changed.
 - The class partition was busy all day, so the remaining cores did not start.
 
+**Session 08 (2026-12-19).** Two more seed 1 cores, and Slurm now does the waiting.
+- `ctrl_attn_s1` and `ctrl_random_s1` finished and passed the checker. The Mac had lost
+  its Sol connection overnight, so their transplants and probes were submitted up to 24
+  hours late.
+- The last two cores' follow-ups, and the per-layer activity measurement, were submitted
+  ahead with Slurm dependencies, so they start on their own when the cores succeed
+  (D-048).
+- A script that computes every number the pre-registration asks for was checked on seed
+  0, where it reproduces the pre-registration's seed 0 numbers, and a report draft with
+  every number blank is ready outside the repository. No seed 1 number has been read.
+
 ## 3. Every decision so far
 
 **Status: every "Change it if" line in this section is proposed, to confirm with Ritik.**
@@ -503,6 +514,17 @@ A100-hours) plus its two transplants and probe, and the two seeds have different
 names because seed 1 was queued first. Change it if: the queue makes the extra run hold
 up seed 1.
 
+**D-048 · Let Slurm start the follow-ups of a queued core.** Chose: the transplants and
+probes of the last two cores were submitted before those cores finished, each held by a
+Slurm dependency until its core ends with exit code 0. Why: the coding assistant watched
+the queue from the Mac through Ritik's Sol login; when that login closed, two finished
+cores waited up to 24 hours for their follow-ups. Gave up: the checker no longer runs
+before the follow-ups start (a failed check now means cancelling them), and a core that
+is ever resubmitted needs its follow-ups resubmitted too, because the dependency points
+at the old job id. This is what D-018 avoided; it mattered for 12-hour jobs near their
+limit, and our cores take about 4 hours of a 6-hour limit. Change it if: a core times
+out.
+
 ## 4. How the pieces fit
 
 The path from raw text to figures, with the file that does each part:
@@ -646,13 +668,17 @@ Terms not already in `01_IDEA_EXPLAINED.md` §8:
 - **Dormant unit:** an MLP unit whose activity is near zero, so it no longer contributes.
 - **EMA (exponential moving average):** a smoothed running average; used for the loss.
 - **Embedding:** the table that turns each token id into a vector the model can use.
+- **Fair-share (Slurm):** part of a waiting job's priority; an account that has used
+  more than its share of the cluster lately waits longer.
 - **Freeze:** stop a part of the model from being updated during training.
 - **GELU:** the smooth activation our MLPs use; unlike ReLU it is rarely exactly zero.
 - **Gradient accumulation:** adding up gradients over several small batches before one
   update, to reach a large batch on limited memory.
 - **GPU-minutes:** GPUs times minutes; Sol caps the total a user's running class jobs
-  may hold, counting each job's time limit.
+  may hold, counting the time each running job has left before its limit.
 - **Grow-out:** the final 20% of a molting run, with no molts, so the MLPs fully regrow.
+- **Job dependency (`afterok`):** a Slurm setting that holds a queued job until another
+  job ends with exit code 0; if that job fails, the held job never starts.
 - **JSONL:** a text file with one JSON record per line; a crash loses at most one line.
 - **Kill test (Rung 1):** the main experiment that decides go or no-go.
 - **Lock file:** a list of exact package versions, so an environment can be rebuilt.
